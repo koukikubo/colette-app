@@ -77,6 +77,55 @@ afterEach(() => {
 });
 
 describe("全画面のヘルプと初回案内", () => {
+  it("ページ内の実セクションだけを順に案内し、閉じても入力を保つ", async () => {
+    mocks.path = "/reservations";
+    const rect = vi
+      .spyOn(HTMLElement.prototype, "getClientRects")
+      .mockImplementation(function (this: HTMLElement) {
+        return (this.hasAttribute("data-page-guide")
+          ? [{ width: 100, height: 50 }]
+          : []) as unknown as DOMRectList;
+      });
+    const user = userEvent.setup();
+    render(
+      <>
+        <div data-page-guide="reservation-summary">予約集計</div>
+        <div data-page-guide="reservation-canceled">キャンセル一覧の入口</div>
+        {view()}
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "使い方・ヘルプ" }));
+    await user.click(
+      screen.getByRole("button", { name: "この画面の操作ガイド" }),
+    );
+    expect(
+      screen.getByRole("heading", { name: "その日の件数・人数を確認する" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("ステップ 1 / 2")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "次へ" }));
+    expect(
+      screen.getByRole("heading", { name: "キャンセルした予約を確認する" }),
+    ).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("textbox", { name: "未保存入力" })).toHaveValue(
+      "入力を保持",
+    );
+    expect(mocks.save).not.toHaveBeenCalled();
+    rect.mockRestore();
+  });
+  it("未表示の対象をメニューで代用せず、表示待ちを案内する", async () => {
+    const user = userEvent.setup();
+    render(view());
+    await user.click(screen.getByRole("button", { name: "使い方・ヘルプ" }));
+    await user.click(
+      screen.getByRole("button", { name: "この画面の操作ガイド" }),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "項目がまだ表示されていません",
+    );
+    expect(screen.queryByText(/ステップ 1/)).not.toBeInTheDocument();
+  });
+
   it("現在のガイドを開き、検索・Escで閉じても入力とフォーカスを保持する", async () => {
     mocks.path = "/reservations";
     const user = userEvent.setup();

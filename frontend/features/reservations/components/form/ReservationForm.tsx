@@ -189,7 +189,7 @@ export function ReservationForm({
           </Alert>
         )}
 
-        <Card className="shadow-sm">
+        <Card data-page-guide="reservation-person" className="shadow-sm">
           <CardHeader className="border-b">
             <div className="flex items-center gap-3">
               <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -349,7 +349,7 @@ export function ReservationForm({
           </CardContent>
         </Card>
 
-        <Card className="shadow-sm">
+        <Card data-page-guide="reservation-time" className="shadow-sm">
           <CardHeader className="border-b">
             <div className="flex items-center gap-3">
               <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -447,7 +447,7 @@ export function ReservationForm({
           </CardContent>
         </Card>
 
-        <Card className="shadow-sm">
+        <Card data-page-guide="reservation-content" className="shadow-sm">
           <CardHeader className="border-b">
             <div className="flex items-center gap-3">
               <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -572,7 +572,7 @@ export function ReservationForm({
           </CardContent>
         </Card>
 
-        <Card className="shadow-sm">
+        <Card data-page-guide="reservation-memo" className="shadow-sm">
           <CardHeader className="border-b">
             <div className="flex items-center gap-3">
               <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -675,7 +675,10 @@ export function ReservationForm({
             </div>
           </CardContent>
 
-          <CardFooter className="justify-end gap-3">
+          <CardFooter
+            data-page-guide="reservation-save"
+            className="justify-end gap-3"
+          >
             {hasFieldErrors && (
               <div
                 role="alert"

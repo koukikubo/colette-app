@@ -140,7 +140,10 @@ export function ReservationDetail({
   return (
     <div className="min-h-[calc(100vh-var(--header-height))] bg-muted/30 px-4 py-6 sm:px-6 lg:px-8">
       <Card className="mx-auto w-full max-w-5xl overflow-hidden py-0 shadow-sm">
-        <CardHeader className="border-b bg-muted/20 px-5 py-5 sm:px-7">
+        <CardHeader
+          data-page-guide="reservation-detail-summary"
+          className="border-b bg-muted/20 px-5 py-5 sm:px-7"
+        >
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -196,7 +199,10 @@ export function ReservationDetail({
           </div>
         </CardHeader>
 
-        <CardContent className="p-0">
+        <CardContent
+          data-page-guide="reservation-detail-content"
+          className="p-0"
+        >
           <DetailSection
             title="日時・人数・来店結果"
             description="来店予定と予約人数を確認できます。"

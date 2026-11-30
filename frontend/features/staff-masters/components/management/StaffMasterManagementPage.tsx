@@ -152,7 +152,10 @@ export function StaffMasterManagementPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div
+        data-page-guide="staff-controls"
+        className="flex flex-wrap items-center justify-end gap-2"
+      >
         <Button type="button" variant="outline" onClick={handleReload}>
           一覧を更新
         </Button>
@@ -187,12 +190,14 @@ export function StaffMasterManagementPage() {
           {displayedStaffMasters.length === 0 ? (
             <EmptyState listMode={listMode} />
           ) : (
-            <StaffMasterTable
-              staffMasters={displayedStaffMasters}
-              listMode={listMode}
-              onEdit={setEditingStaffMaster}
-              onRestore={setRestoringStaffMaster}
-            />
+            <div data-page-guide="staff-table">
+              <StaffMasterTable
+                staffMasters={displayedStaffMasters}
+                listMode={listMode}
+                onEdit={setEditingStaffMaster}
+                onRestore={setRestoringStaffMaster}
+              />
+            </div>
           )}
         </CardContent>
       </Card>

@@ -60,7 +60,9 @@ export function RfCustomerBreakdownPage() {
   return (
     <div className="space-y-5 p-6">
       <PageHeading>RF分析の対象顧客</PageHeading>
-      <NavigationLink href={back}>分析画面に戻る</NavigationLink>
+      <NavigationLink data-page-guide="rf-breakdown-back" href={back}>
+        分析画面に戻る
+      </NavigationLink>
       {loading ? (
         <p role="status">顧客の内訳を読み込んでいます。</p>
       ) : error ? (
@@ -108,7 +110,7 @@ export function RfCustomerBreakdownPage() {
             {data.customers.length === 0 ? (
               <p>この条件の顧客はいません。</p>
             ) : (
-              <div className="overflow-auto">
+              <div data-page-guide="rf-customers" className="overflow-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr>

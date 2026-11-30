@@ -23,23 +23,35 @@ export function RfManagementPage() {
     <div className="flex flex-1 flex-col gap-6 px-4 py-6 lg:px-6">
       <PageHeading>統一RFマスタ</PageHeading>
 
-      <RfCurrentSettingsSection reloadKey={settingsReloadKey} />
+      <div data-page-guide="rf-settings">
+        <RfCurrentSettingsSection reloadKey={settingsReloadKey} />
+      </div>
 
-      <RfCalculationExecutionSection
-        reloadKey={settingsReloadKey}
-        onCalculationCompleted={reloadCalculationData}
-      />
+      <div data-page-guide="rf-execute">
+        <RfCalculationExecutionSection
+          reloadKey={settingsReloadKey}
+          onCalculationCompleted={reloadCalculationData}
+        />
+      </div>
 
-      <RfRuleSetsSection
-        onSettingsChanged={() => setSettingsReloadKey((current) => current + 1)}
-      />
-      <RfCalculationHistorySection
-        reloadKey={calculationReloadKey}
-        onApplied={reloadCalculationData}
-      />
-      <RfRankColorSettingsSection
-        onColorsChanged={() => setSettingsReloadKey((current) => current + 1)}
-      />
+      <div data-page-guide="rf-rules">
+        <RfRuleSetsSection
+          onSettingsChanged={() =>
+            setSettingsReloadKey((current) => current + 1)
+          }
+        />
+      </div>
+      <div data-page-guide="rf-history">
+        <RfCalculationHistorySection
+          reloadKey={calculationReloadKey}
+          onApplied={reloadCalculationData}
+        />
+      </div>
+      <div data-page-guide="rf-colors">
+        <RfRankColorSettingsSection
+          onColorsChanged={() => setSettingsReloadKey((current) => current + 1)}
+        />
+      </div>
     </div>
   );
 }

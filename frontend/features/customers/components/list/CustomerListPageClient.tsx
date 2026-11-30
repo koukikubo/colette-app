@@ -294,6 +294,7 @@ export function CustomerListPageClient() {
       <section
         className="space-y-4 rounded-2xl bg-card p-5 shadow-sm sm:p-7"
         aria-label="顧客一覧の検索とページ操作"
+        data-page-guide="customer-search"
       >
         <div>
           <h2 className="text-lg font-semibold">顧客検索</h2>
@@ -404,12 +405,18 @@ export function CustomerListPageClient() {
       )}
 
       {!searchEnabled && (
-        <CustomerAnalyticsPanel
-          {...analytics}
-          onRetry={() => void analytics.refresh().catch(() => undefined)}
-        />
+        <div data-page-guide="customer-analytics">
+          <CustomerAnalyticsPanel
+            {...analytics}
+            onRetry={() => void analytics.refresh().catch(() => undefined)}
+          />
+        </div>
       )}
-      {searchEnabled && isLoading && <CustomerTableSkeleton />}
+      {searchEnabled && isLoading && (
+        <div data-page-guide="customer-results">
+          <CustomerTableSkeleton />
+        </div>
+      )}
 
       {searchEnabled && !isLoading && errorMessage && (
         <Alert variant="destructive" className="rounded-lg">

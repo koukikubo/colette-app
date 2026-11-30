@@ -38,7 +38,10 @@ export function ReservationCalendar({ targetDate }: { targetDate: string }) {
           タイムラインへ
         </NavigationLink>
       </header>
-      <div className="flex flex-wrap items-center gap-3">
+      <div
+        data-page-guide="calendar-month"
+        className="flex flex-wrap items-center gap-3"
+      >
         <label htmlFor="reservation-month">表示月</label>
         <input
           id="reservation-month"
@@ -68,7 +71,10 @@ export function ReservationCalendar({ targetDate }: { targetDate: string }) {
         <p role="alert">{error}</p>
       ) : (
         data && (
-          <div className="overflow-x-auto rounded-lg bg-card p-3 sm:p-5">
+          <div
+            data-page-guide="calendar-days"
+            className="overflow-x-auto rounded-lg bg-card p-3 sm:p-5"
+          >
             <div className="min-w-[560px]">
               <div className="grid grid-cols-7 text-center text-sm text-muted-foreground">
                 {["日", "月", "火", "水", "木", "金", "土"].map((day) => (

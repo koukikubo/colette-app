@@ -18,7 +18,10 @@ export default async function ReservationsPage({
   return (
     <div className="space-y-6 p-6">
       {/* 予約作成はタイムラインの空き枠に集約し、日付操作を先頭に置く。 */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        data-page-guide="reservation-date"
+        className="flex flex-wrap items-center justify-between gap-3"
+      >
         <ReservationDateSearch targetDate={targetDate} />
         <Link
           className="text-primary underline underline-offset-4"

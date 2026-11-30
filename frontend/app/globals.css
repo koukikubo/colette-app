@@ -160,3 +160,8 @@
     min-width: 44px;
   }
 }
+
+/* ガイドの移動先を固定ヘッダーの下に置く。業務画面のスクロールは本人の開始時だけ。 */
+[data-page-guide] {
+  scroll-margin-top: calc(var(--header-height, 4rem) + 1rem);
+}

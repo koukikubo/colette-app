@@ -28,6 +28,7 @@ export function CanceledReservationDrawer({
     <Drawer direction="right" open={open} onOpenChange={setOpen}>
       <DrawerTrigger asChild>
         <button
+          data-page-guide="reservation-canceled"
           type="button"
           aria-label={`キャンセル済み予約${reservations.length}件を表示`}
           className="text-left text-2xl font-semibold focus-visible:outline-none after:absolute after:inset-0 after:content-['']"

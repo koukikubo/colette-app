@@ -20,6 +20,12 @@ import { guideForPath, guidesForRole, overviewSteps } from "../guide-catalog";
 import { OPEN_HELP_EVENT } from "./HelpButton";
 import { GuideSpotlight } from "./GuideSpotlight";
 
+import {
+  pageGuideSteps,
+  guideTarget,
+  type PageGuideStep,
+} from "../page-guide-catalog";
+
 type Preference = {
   state: GuideState | null;
   error: string | null;
@@ -168,7 +174,9 @@ function HelpSurface({
       .includes(query.trim().toLocaleLowerCase("ja")),
   );
   const selected = topics.find((guide) => guide.id === selectedId) ?? topics[0];
-  const steps = overviewSteps(role ?? "viewer");
+  const [pageSteps, setPageSteps] = useState<PageGuideStep[] | null>(null);
+  const [tourNotice, setTourNotice] = useState<string | null>(null);
+  const steps = pageSteps ?? overviewSteps(role ?? "viewer");
   const unseen = preference?.state?.status === "unseen";
 
   useEffect(() => {
@@ -234,7 +242,24 @@ function HelpSurface({
     if (mode === "tour") title.current?.focus();
   }, [mode, step]);
 
+  function startPageTour() {
+    const available = pageGuideSteps(pathname, role).filter((s) =>
+      guideTarget(s.target),
+    );
+    if (!available.length) {
+      setTourNotice(
+        "案内する項目がまだ表示されていません。読み込み完了後や、確認したいタブを開いてから開始してください。",
+      );
+      return;
+    }
+    setTourNotice(null);
+    setPageSteps(available);
+    onDismiss?.();
+    setStep(0);
+    setMode("tour");
+  }
   function startTour() {
+    setPageSteps(null);
     onDismiss?.();
     setStep(0);
     setMode("tour");
@@ -267,7 +292,7 @@ function HelpSurface({
             <Button
               onClick={(event) => {
                 trigger.current = event.currentTarget;
-                startTour();
+                startPageTour();
               }}
             >
               ガイドを始める
@@ -282,6 +307,14 @@ function HelpSurface({
           </div>
         </section>
       )}
+      {tourNotice && mode === "closed" && (
+        <p
+          role="status"
+          className="fixed bottom-4 right-4 z-40 max-w-sm rounded-lg bg-card p-4 shadow-lg"
+        >
+          {tourNotice}
+        </p>
+      )}
       {mode === "tour" && <GuideSpotlight target={steps[step].target} />}
       <Dialog
         open={mode !== "closed"}
@@ -291,7 +324,9 @@ function HelpSurface({
       >
         <DialogContent
           overlayClassName={
-            mode === "tour" ? "bg-transparent backdrop-blur-none" : undefined
+            mode === "tour"
+              ? "bg-transparent backdrop-blur-none supports-backdrop-filter:backdrop-blur-none"
+              : undefined
           }
           className={
             mode === "tour"
@@ -321,7 +356,7 @@ function HelpSurface({
             </DialogTitle>
             <DialogDescription>
               {mode === "tour"
-                ? "画面の場所を確認する案内です。予約や顧客情報は変更しません。"
+                ? "ハイライトした場所の基本操作をご案内します。操作や保存は自動で行いません。"
                 : "現在の画面と全機能の使い方を、画面を移動せず確認できます。"}
             </DialogDescription>
           </DialogHeader>
@@ -433,6 +468,12 @@ function HelpSurface({
                     : preference.state.status === "skipped"
                       ? "スキップ済み"
                       : "未確認"}
+                </p>
+              )}
+              <Button onClick={startPageTour}>この画面の操作ガイド</Button>
+              {tourNotice && (
+                <p role="status" className="text-sm">
+                  {tourNotice}
                 </p>
               )}
               {role && (

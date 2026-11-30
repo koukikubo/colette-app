@@ -175,7 +175,10 @@ export function PendingCheckoutList({ targetDate }: { targetDate: string }) {
   }
 
   return (
-    <section className="rounded-lg bg-amber-50 p-3 dark:bg-amber-950/30">
+    <section
+      data-page-guide="reservation-pending"
+      className="rounded-lg bg-amber-50 p-3 dark:bg-amber-950/30"
+    >
       <Button
         variant="ghost"
         aria-expanded={open}

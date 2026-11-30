@@ -80,6 +80,36 @@ test("全機能のヘルプとスポットライト案内を使い、完了状�
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(entry).toBeFocused();
+    // 各ページの実セクションが表示されてから、画面内の基本操作を案内する。
+    await expect(page.locator("[data-page-guide]").first()).toBeVisible();
+    await entry.click();
+    await page
+      .getByRole("button", { name: "この画面の操作ガイド", exact: true })
+      .click();
+    await expect(page.locator('[data-slot="guide-spotlight"]')).toHaveCount(1);
+    await expect(page.locator('[data-slot="guide-spotlight"]')).toHaveAttribute(
+      "data-guide-step-target",
+      /^page:/,
+    );
+    const overlay = page.locator('[data-slot="dialog-overlay"]');
+    await expect
+      .poll(() => overlay.evaluate((el) => getComputedStyle(el).backdropFilter))
+      .toBe("none");
+    if (path === "/dashboard" || path === "/reservations") {
+      await page.screenshot({
+        path: `test-results/page-guide-${path.slice(1)}-desktop.png`,
+      });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.screenshot({
+        path: `test-results/page-guide-${path.slice(1)}-mobile.png`,
+      });
+      await page.setViewportSize({ width: 1280, height: 900 });
+    }
+    // 自動登録・取消を行わず、次のセクションへ進み、Escで元の画面へ戻れる。
+    if (await page.getByRole("button", { name: "次へ", exact: true }).count())
+      await page.getByRole("button", { name: "次へ", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   }
 
   // タイムラインからの予約モーダルでも、ヘルプだけを閉じて入力を続けられる。

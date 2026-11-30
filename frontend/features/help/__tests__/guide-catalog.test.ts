@@ -6,7 +6,33 @@ import {
   overviewSteps,
 } from "../guide-catalog";
 
+import { pageGuideSteps } from "../page-guide-catalog";
 describe("全機能のヘルプ定義", () => {
+  it("全通常ページの基本操作ガイドを登録し、更新権限を守る", () => {
+    const paths = Object.keys(import.meta.glob("/app/**/page.tsx"))
+      .filter(
+        (p) =>
+          (p.includes("/(protected)/") && !p.includes("/@")) ||
+          p === "/app/login/page.tsx",
+      )
+      .map((p) =>
+        p
+          .replace("/app/(protected)", "")
+          .replace("/app", "")
+          .replace(/\/page.tsx$/, "")
+          .replace(/\[id\]/g, "10"),
+      );
+    for (const path of paths)
+      expect(pageGuideSteps(path, "owner").length, path).toBeGreaterThan(0);
+    expect(
+      pageGuideSteps("/reservations", "viewer").some((s) => s.resource),
+    ).toBe(false);
+    expect(
+      pageGuideSteps("/rf-management", "operator").some(
+        (s) => s.target === "page:rf-execute",
+      ),
+    ).toBe(false);
+  });
   it("公開済みの全通常ページとログインに対応する", () => {
     const pages = Object.keys(import.meta.glob("/app/**/page.tsx"));
     const paths = pages
