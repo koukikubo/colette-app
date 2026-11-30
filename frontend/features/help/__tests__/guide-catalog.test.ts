@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   featureGuides,
   guideForPath,
@@ -6,8 +6,20 @@ import {
   overviewSteps,
 } from "../guide-catalog";
 
-import { pageGuideSteps } from "../page-guide-catalog";
+import { pageGuideSteps, guideTarget } from "../page-guide-catalog";
 describe("全機能のヘルプ定義", () => {
+  it("閉じたメニューだけ開閉ボタンへ案内し、ページ対象を代用しない", () => {
+    const button = document.createElement("button");
+    button.setAttribute("data-guide-target", "navigation");
+    document.body.append(button);
+    vi.spyOn(button, "getClientRects").mockReturnValue([
+      { width: 40, height: 40 },
+    ] as unknown as DOMRectList);
+    expect(guideTarget("reservations")).toBe(button);
+    expect(guideTarget("page:reservation-timeline")).toBeNull();
+    button.remove();
+  });
+
   it("全通常ページの基本操作ガイドを登録し、更新権限を守る", () => {
     const paths = Object.keys(import.meta.glob("/app/**/page.tsx"))
       .filter(
@@ -25,7 +37,9 @@ describe("全機能のヘルプ定義", () => {
     for (const path of paths)
       expect(pageGuideSteps(path, "owner").length, path).toBeGreaterThan(0);
     expect(
-      pageGuideSteps("/reservations", "viewer").some((s) => s.resource),
+      pageGuideSteps("/reservations", "viewer").some(
+        (s) => s.resource || s.title === "退店やキャンセルを記録する",
+      ),
     ).toBe(false);
     expect(
       pageGuideSteps("/rf-management", "operator").some(

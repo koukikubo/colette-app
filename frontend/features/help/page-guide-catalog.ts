@@ -71,7 +71,13 @@ const pages: Record<string, PageGuideStep[]> = {
     step(
       "reservation-timeline",
       "登録済みの予約を確認する",
-      "予約カードから詳細を開きます。三点メニューでは内容確認・退店・キャンセルなどを操作できます。時刻が過ぎただけでは退店済みになりません。",
+      "予約カードから詳細を開き、予約内容と来店結果を確認できます。時刻が過ぎただけでは退店済みになりません。",
+    ),
+    step(
+      "reservation-timeline",
+      "退店やキャンセルを記録する",
+      "予約カードの三点メニューから内容確認・退店・キャンセルなどを操作します。実際の来店結果を確認してから確定してください。",
+      "reservations",
     ),
     step(
       "reservation-canceled",
@@ -335,13 +341,18 @@ export function guideTarget(target: string): HTMLElement | null {
     ? "data-page-guide"
     : "data-guide-target";
   const value = target.replace(/^page:/, "");
+  const visible = Array.from(
+    document.querySelectorAll<HTMLElement>(`[${attribute}="${value}"]`),
+  ).find((el) =>
+    Array.from(el.getClientRects()).some(
+      (rect) => rect.width > 0 && rect.height > 0,
+    ),
+  );
+  // ページの実セクションは代用しない。閉じたメニューの概要だけ開閉入口を示す。
   return (
-    Array.from(
-      document.querySelectorAll<HTMLElement>(`[${attribute}="${value}"]`),
-    ).find((el) =>
-      Array.from(el.getClientRects()).some(
-        (rect) => rect.width > 0 && rect.height > 0,
-      ),
-    ) ?? null
+    visible ??
+    (!target.startsWith("page:") && target !== "navigation"
+      ? guideTarget("navigation")
+      : null)
   );
 }

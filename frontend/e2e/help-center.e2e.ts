@@ -34,6 +34,11 @@ test("全機能のヘルプとスポットライト案内を使い、完了状�
     .getByRole("button", { name: "基本操作の案内を最初から見る" })
     .click();
   await expect(page.locator('[data-slot="guide-spotlight"]')).toHaveCount(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('[data-slot="guide-spotlight"]')).toHaveCount(1);
+  await page.screenshot({ path: "test-results/menu-guide-mobile.png" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+
   await page.getByRole("button", { name: "次へ", exact: true }).click();
   await page.getByRole("button", { name: "戻る", exact: true }).click();
   await expect(
