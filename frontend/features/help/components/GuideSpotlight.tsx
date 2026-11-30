@@ -55,7 +55,7 @@ export function GuideSpotlight({ target }: { target: string }) {
       aria-hidden="true"
       data-slot="guide-spotlight"
       data-guide-step-target={target}
-      className="pointer-events-none fixed z-40 rounded-xl ring-4 ring-primary"
+      className="pointer-events-none fixed z-[60] rounded-xl ring-4 ring-primary"
       style={{ ...measured.box, boxShadow: "0 0 0 9999px rgb(0 0 0 / 35%)" }}
     />
   ) : null;

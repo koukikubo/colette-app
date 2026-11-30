@@ -147,6 +147,11 @@ const pages: Record<string, PageGuideStep[]> = {
       "検索結果の顧客名から詳細を開きます。ページを切り替えて続きも確認できます。",
     ),
     step(
+      "customer-pages",
+      "検索結果の続きを見る",
+      "ページ番号で続きへ進み、1ページの表示件数を変更できます。",
+    ),
+    step(
       "customer-analytics",
       "顧客の傾向を確認する",
       "分析を開くと顧客の傾向を確認できます。数値を見る際は対象期間・集計対象の説明も確認してください。",
@@ -333,6 +338,10 @@ export function guideTarget(target: string): HTMLElement | null {
   return (
     Array.from(
       document.querySelectorAll<HTMLElement>(`[${attribute}="${value}"]`),
-    ).find((el) => el.getClientRects().length > 0) ?? null
+    ).find((el) =>
+      Array.from(el.getClientRects()).some(
+        (rect) => rect.width > 0 && rect.height > 0,
+      ),
+    ) ?? null
   );
 }

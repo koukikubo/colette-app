@@ -331,7 +331,7 @@ function HelpSurface({
           }
           className={
             mode === "tour"
-              ? "top-auto right-4 bottom-4 left-4 max-h-[calc(100dvh-2rem)] w-auto max-w-none translate-x-0 translate-y-0 overflow-y-auto sm:left-auto sm:w-[28rem]"
+              ? "z-[70] top-auto right-4 bottom-4 left-4 max-h-[calc(100dvh-2rem)] w-auto max-w-none translate-x-0 translate-y-0 overflow-y-auto sm:left-auto sm:w-[28rem]"
               : "max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl"
           }
           onEscapeKeyDown={(event) => {

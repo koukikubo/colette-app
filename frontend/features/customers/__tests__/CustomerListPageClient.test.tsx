@@ -127,6 +127,11 @@ describe("CustomerListPageClient", () => {
     render(<CustomerListPageClient />);
 
     expect(await screen.findByText("山田 太郎")).toBeInTheDocument();
+    expect(
+      screen
+        .getByText("山田 太郎")
+        .closest('[data-page-guide="customer-results"]'),
+    ).not.toBeNull();
     expect(screen.getByText("ヤマダ タロウ")).toBeInTheDocument();
     expect(screen.getByText("090-1234-5678")).toBeInTheDocument();
     expect(screen.getByText("taro@example.com")).toBeInTheDocument();

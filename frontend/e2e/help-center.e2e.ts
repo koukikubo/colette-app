@@ -133,6 +133,25 @@ test("全機能のヘルプとスポットライト案内を使い、完了状�
   await expect(
     page.getByRole("article", { name: "予約の登録・編集" }),
   ).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "この画面の操作ガイド", exact: true })
+    .click();
+  const modalSpotlight = page.locator('[data-slot="guide-spotlight"]');
+  await expect(modalSpotlight).toHaveAttribute(
+    "data-guide-step-target",
+    "page:reservation-person",
+  );
+  expect(
+    await modalSpotlight.evaluate((el) => Number(getComputedStyle(el).zIndex)),
+  ).toBeGreaterThan(
+    await reservationDialog.evaluate((el) =>
+      Number(getComputedStyle(el).zIndex),
+    ),
+  );
+  await page.screenshot({
+    path: "test-results/page-guide-reservation-modal.png",
+  });
   await page.keyboard.press("Escape");
   await expect(reservationDialog).toBeVisible();
   await expect(modalName).toHaveValue("モーダル内の入力を保持");

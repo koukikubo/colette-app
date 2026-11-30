@@ -412,11 +412,7 @@ export function CustomerListPageClient() {
           />
         </div>
       )}
-      {searchEnabled && isLoading && (
-        <div data-page-guide="customer-results">
-          <CustomerTableSkeleton />
-        </div>
-      )}
+      {searchEnabled && isLoading && <CustomerTableSkeleton />}
 
       {searchEnabled && !isLoading && errorMessage && (
         <Alert variant="destructive" className="rounded-lg">
@@ -470,24 +466,28 @@ export function CustomerListPageClient() {
         )}
 
       {searchEnabled && !isLoading && !errorMessage && customers.length > 0 && (
-        <CustomerTable
-          customers={customers}
-          onEdit={handleOpenEditDialog}
-          // 詳細から戻る際も、URLに保持した検索条件とページを復元する。
-          returnPath={`/customers${params.size ? `?${params.toString()}` : ""}`}
-        />
+        <div data-page-guide="customer-results">
+          <CustomerTable
+            customers={customers}
+            onEdit={handleOpenEditDialog}
+            // 詳細から戻る際も、URLに保持した検索条件とページを復元する。
+            returnPath={`/customers${params.size ? `?${params.toString()}` : ""}`}
+          />
+        </div>
       )}
 
       {searchEnabled && !isLoading && !errorMessage && pagination && (
-        <PaginationControls
-          className="border-t pt-4"
-          currentPage={pagination.current_page}
-          totalPages={pagination.total_pages}
-          totalCount={pagination.total_count}
-          perPage={perPage}
-          onPageChange={setCurrentPage}
-          onPerPageChange={handlePerPageChange}
-        />
+        <div data-page-guide="customer-pages">
+          <PaginationControls
+            className="border-t pt-4"
+            currentPage={pagination.current_page}
+            totalPages={pagination.total_pages}
+            totalCount={pagination.total_count}
+            perPage={perPage}
+            onPageChange={setCurrentPage}
+            onPerPageChange={handlePerPageChange}
+          />
+        </div>
       )}
     </div>
   );
