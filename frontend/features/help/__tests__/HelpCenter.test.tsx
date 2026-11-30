@@ -77,6 +77,34 @@ afterEach(() => {
 });
 
 describe("全画面のヘルプと初回案内", () => {
+  it("ログイン前の操作ガイドも終了でき、完了APIは呼ばない", async () => {
+    mocks.path = "/login";
+    const rect = vi
+      .spyOn(HTMLElement.prototype, "getClientRects")
+      .mockImplementation(function (this: HTMLElement) {
+        return (this.hasAttribute("data-page-guide")
+          ? [{ width: 100, height: 50 }]
+          : []) as unknown as DOMRectList;
+      });
+    const user = userEvent.setup();
+    render(
+      <>
+        <div data-page-guide="login-form">ログイン入力</div>
+        {view(auth(1, "owner", "expired"))}
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "使い方・ヘルプ" }));
+    await user.click(
+      screen.getByRole("button", { name: "この画面の操作ガイド" }),
+    );
+    await user.click(screen.getByRole("button", { name: "案内を完了" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(mocks.save).not.toHaveBeenCalled();
+    rect.mockRestore();
+  });
+
   it("ページ内の実セクションだけを順に案内し、閉じても入力を保つ", async () => {
     mocks.path = "/reservations";
     const rect = vi

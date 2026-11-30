@@ -269,7 +269,8 @@ function HelpSurface({
     setMode("closed");
   }
   async function finish(outcome: "completed" | "skipped") {
-    if (await preference?.save(outcome)) close();
+    // 未認証のログイン案内は個人状態を保存せず、その場で終了する。
+    if (!preference || (await preference.save(outcome))) close();
   }
 
   return (
