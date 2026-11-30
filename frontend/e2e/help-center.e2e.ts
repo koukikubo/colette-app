@@ -36,6 +36,12 @@ test("全機能のヘルプとスポットライト案内を使い、完了状�
   await expect(page.locator('[data-slot="guide-spotlight"]')).toHaveCount(1);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator('[data-slot="guide-spotlight"]')).toHaveCount(1);
+  await expect
+    .poll(async () => {
+      const box = await page.getByRole("dialog").boundingBox();
+      return !!box && box.x >= 0 && box.x + box.width <= 390;
+    })
+    .toBe(true);
   await page.screenshot({ path: "test-results/menu-guide-mobile.png" });
   await page.setViewportSize({ width: 1280, height: 900 });
 
@@ -105,6 +111,12 @@ test("全機能のヘルプとスポットライト案内を使い、完了状�
         path: `test-results/page-guide-${path.slice(1)}-desktop.png`,
       });
       await page.setViewportSize({ width: 390, height: 844 });
+      await expect
+        .poll(async () => {
+          const box = await page.getByRole("dialog").boundingBox();
+          return !!box && box.x >= 0 && box.x + box.width <= 390;
+        })
+        .toBe(true);
       await page.screenshot({
         path: `test-results/page-guide-${path.slice(1)}-mobile.png`,
       });
