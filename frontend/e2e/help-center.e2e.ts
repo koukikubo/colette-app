@@ -134,6 +134,9 @@ test("全機能のヘルプとスポットライト案内を使い、完了状�
   const modalHelp = reservationDialog.getByRole("button", {
     name: "使い方・ヘルプ",
   });
+  const modalLayer = await reservationDialog.evaluate((el) =>
+    Number(getComputedStyle(el).zIndex),
+  );
   await modalHelp.click();
   await expect(
     page.getByRole("article", { name: "予約の登録・編集" }),
@@ -149,11 +152,7 @@ test("全機能のヘルプとスポットライト案内を使い、完了状�
   );
   expect(
     await modalSpotlight.evaluate((el) => Number(getComputedStyle(el).zIndex)),
-  ).toBeGreaterThan(
-    await reservationDialog.evaluate((el) =>
-      Number(getComputedStyle(el).zIndex),
-    ),
-  );
+  ).toBeGreaterThan(modalLayer);
   await page.screenshot({
     path: "test-results/page-guide-reservation-modal.png",
   });
