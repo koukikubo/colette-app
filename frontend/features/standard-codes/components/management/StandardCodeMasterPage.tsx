@@ -482,7 +482,7 @@ export function StandardCodeMasterPage() {
     <>
       <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
         <div className="grid gap-4 lg:grid-cols-[500px_minmax(0,1fr)] xl:grid-cols-[560px_minmax(0,1fr)]">
-          <Card className="min-h-160 min-w-0">
+          <Card data-page-guide="standard-base" className="min-h-160 min-w-0">
             <CardHeader className="gap-3">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -590,7 +590,10 @@ export function StandardCodeMasterPage() {
             </CardContent>
           </Card>
 
-          <Card className="min-h-160 min-w-0">
+          <Card
+            data-page-guide="standard-options"
+            className="min-h-160 min-w-0"
+          >
             <CardHeader className="gap-3">
               <div className="flex items-start justify-between gap-3">
                 <div>

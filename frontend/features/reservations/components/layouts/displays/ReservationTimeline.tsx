@@ -69,7 +69,10 @@ export function ReservationTimeline({
   });
 
   return (
-    <div className="overflow-hidden rounded-lg border">
+    <div
+      data-page-guide="reservation-timeline"
+      className="overflow-hidden rounded-lg border"
+    >
       {/*表示時間が長いため、タイムライン部分を横スクロール可能にする。*/}
       <div className="overflow-x-auto">
         <div

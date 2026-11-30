@@ -376,7 +376,10 @@ export function CustomerDetailPageClient({
       </Button>
 
       <Card className="gap-0 py-0">
-        <CardHeader className="block border-b px-4 py-5 sm:px-6 sm:py-6">
+        <CardHeader
+          data-page-guide="customer-profile"
+          className="block border-b px-4 py-5 sm:px-6 sm:py-6"
+        >
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0 space-y-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -561,6 +564,7 @@ export function CustomerDetailPageClient({
         className="space-y-4"
       >
         <Tabs.List
+          data-page-guide="customer-tabs"
           aria-label="顧客詳細"
           className="flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-muted p-1"
         >
@@ -580,6 +584,7 @@ export function CustomerDetailPageClient({
           ))}
         </Tabs.List>
         <Tabs.Content
+          data-page-guide="customer-tab-content"
           value="details"
           forceMount
           className="space-y-4 rounded-xl bg-card p-5 data-[state=inactive]:hidden sm:p-6"
@@ -638,6 +643,7 @@ export function CustomerDetailPageClient({
           </details>
         </Tabs.Content>
         <Tabs.Content
+          data-page-guide="customer-tab-content"
           value="history"
           forceMount
           className="data-[state=inactive]:hidden"
@@ -647,6 +653,7 @@ export function CustomerDetailPageClient({
           )}
         </Tabs.Content>
         <Tabs.Content
+          data-page-guide="customer-tab-content"
           value="memo"
           forceMount
           className="rounded-xl bg-card p-5 data-[state=inactive]:hidden sm:p-6"
@@ -668,6 +675,7 @@ export function CustomerDetailPageClient({
           />
         </Tabs.Content>
         <Tabs.Content
+          data-page-guide="customer-tab-content"
           value="rf"
           forceMount
           className="rounded-xl bg-card data-[state=inactive]:hidden"

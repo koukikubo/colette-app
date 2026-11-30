@@ -197,7 +197,11 @@ export function RfCustomerTransitionSection() {
             </p>
           )}
 
-          <form onSubmit={compare} className="flex flex-wrap items-end gap-4">
+          <form
+            data-page-guide="rf-compare-conditions"
+            onSubmit={compare}
+            className="flex flex-wrap items-end gap-4"
+          >
             <label className="grid gap-1">
               開始月
               <input
@@ -295,13 +299,15 @@ export function RfCustomerTransitionSection() {
                   )}
                 </div>
 
-                <RfMovementMatrix
-                  key={`${comparison.start_run.id}:${comparison.end_run.id}`}
-                  transitions={comparison.movement.transitions}
-                  customerHref={(from, to) =>
-                    `/rf-customers?${new URLSearchParams({ run_id: String(comparison.end_run.id), comparison_run_id: String(comparison.start_run.id), from_state: from.state, to_state: to.state, ...(from.rank ? { from_rank_id: String(from.rank.id) } : {}), ...(to.rank ? { to_rank_id: String(to.rank.id) } : {}), return_to: `/rf-customer-transitions?start_month=${startMonth}&end_month=${endMonth}` })}`
-                  }
-                />
+                <div data-page-guide="rf-matrix">
+                  <RfMovementMatrix
+                    key={`${comparison.start_run.id}:${comparison.end_run.id}`}
+                    transitions={comparison.movement.transitions}
+                    customerHref={(from, to) =>
+                      `/rf-customers?${new URLSearchParams({ run_id: String(comparison.end_run.id), comparison_run_id: String(comparison.start_run.id), from_state: from.state, to_state: to.state, ...(from.rank ? { from_rank_id: String(from.rank.id) } : {}), ...(to.rank ? { to_rank_id: String(to.rank.id) } : {}), return_to: `/rf-customer-transitions?start_month=${startMonth}&end_month=${endMonth}` })}`
+                    }
+                  />
+                </div>
               </div>
             </div>
           )}

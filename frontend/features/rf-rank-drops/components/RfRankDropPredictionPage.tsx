@@ -40,6 +40,7 @@ export function RfRankDropPredictionPage() {
         今日以降に来店せず、同じRFルールを使う場合に、初めてランクが下がる日を予測します。予約の有無は反映しません。
       </p>
       <form
+        data-page-guide="rf-predict-conditions"
         className="flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
           e.preventDefault();
@@ -86,7 +87,10 @@ export function RfRankDropPredictionPage() {
             <p>期限内に通常ランクが低下する顧客はいません。</p>
           ) : (
             <div className="overflow-auto">
-              <table className="w-full text-sm">
+              <table
+                data-page-guide="rf-predict-results"
+                className="w-full text-sm"
+              >
                 <thead>
                   <tr>
                     <th>顧客</th>

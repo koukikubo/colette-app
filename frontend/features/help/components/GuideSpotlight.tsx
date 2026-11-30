@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { guideTarget } from "../page-guide-catalog";
 
 type Box = { left: number; top: number; width: number; height: number };
 // 画面の実要素をハイライトする。隠れたメニューは開閉ボタンを示す。
@@ -10,24 +11,8 @@ export function GuideSpotlight({ target }: { target: string }) {
   useEffect(() => {
     let frame = 0;
     const measure = () => {
-      let element = document.querySelector<HTMLElement>(
-        `[data-guide-target="${target}"]`,
-      );
-      let rect = element?.getBoundingClientRect();
-      if (
-        !rect ||
-        rect.width === 0 ||
-        rect.height === 0 ||
-        rect.right <= 0 ||
-        rect.bottom <= 0 ||
-        rect.left >= innerWidth ||
-        rect.top >= innerHeight
-      ) {
-        element = document.querySelector<HTMLElement>(
-          '[data-guide-target="navigation"]',
-        );
-        rect = element?.getBoundingClientRect();
-      }
+      const element = guideTarget(target);
+      const rect = element?.getBoundingClientRect();
       if (!rect || !rect.width || !rect.height) return;
       const left = Math.max(4, rect.left - 4),
         top = Math.max(4, rect.top - 4);
@@ -45,11 +30,18 @@ export function GuideSpotlight({ target }: { target: string }) {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(measure);
     };
+    const targetElement = guideTarget(target);
+    // 画面外のセクションも本人が開始した案内の中でだけスクロールする。
+    targetElement?.scrollIntoView?.({
+      block: "start",
+      inline: "nearest",
+      behavior: "instant",
+    });
     schedule();
     window.addEventListener("resize", schedule);
     window.addEventListener("scroll", schedule, true);
     const observer = new ResizeObserver(schedule);
-    const element = document.querySelector(`[data-guide-target="${target}"]`);
+    const element = guideTarget(target);
     if (element) observer.observe(element);
     return () => {
       cancelAnimationFrame(frame);
@@ -62,7 +54,8 @@ export function GuideSpotlight({ target }: { target: string }) {
     <div
       aria-hidden="true"
       data-slot="guide-spotlight"
-      className="pointer-events-none fixed z-40 rounded-xl ring-4 ring-primary"
+      data-guide-step-target={target}
+      className="pointer-events-none fixed z-[60] rounded-xl ring-4 ring-primary"
       style={{ ...measured.box, boxShadow: "0 0 0 9999px rgb(0 0 0 / 35%)" }}
     />
   ) : null;

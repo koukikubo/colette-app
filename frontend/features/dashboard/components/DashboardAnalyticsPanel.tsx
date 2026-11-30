@@ -77,7 +77,10 @@ export function DashboardAnalyticsPanel({ reload }: { reload: number }) {
           までの完了済み・未キャンセルの予約です。来店比率は顧客を特定できる記録を使用します。
         </p>
       </header>
-      <dl className="grid gap-px overflow-hidden rounded-lg bg-muted sm:grid-cols-2 xl:grid-cols-5">
+      <dl
+        data-page-guide="dashboard-kpi"
+        className="grid gap-px overflow-hidden rounded-lg bg-muted sm:grid-cols-2 xl:grid-cols-5"
+      >
         {values.map(([label, value, note]) => (
           <div
             className="bg-card p-5 sm:last:col-span-2 xl:last:col-span-1"
@@ -97,6 +100,7 @@ export function DashboardAnalyticsPanel({ reload }: { reload: number }) {
         <section
           className="colette-surface space-y-4"
           aria-labelledby="visit-trend-title"
+          data-page-guide="dashboard-trend"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 id="visit-trend-title" className="text-lg font-semibold">
@@ -195,6 +199,7 @@ export function DashboardAnalyticsPanel({ reload }: { reload: number }) {
         <section
           className="colette-surface space-y-4"
           aria-labelledby="rf-distribution-title"
+          data-page-guide="dashboard-rf"
         >
           <h3 id="rf-distribution-title" className="text-lg font-semibold">
             RFランク別の顧客数
@@ -231,7 +236,11 @@ export function DashboardAnalyticsPanel({ reload }: { reload: number }) {
           )}
         </section>
       </div>
-      <section aria-labelledby="customer-insights-title" className="space-y-4">
+      <section
+        aria-labelledby="customer-insights-title"
+        data-page-guide="dashboard-insights"
+        className="space-y-4"
+      >
         <h3 id="customer-insights-title" className="text-xl font-semibold">
           接客のヒント
         </h3>

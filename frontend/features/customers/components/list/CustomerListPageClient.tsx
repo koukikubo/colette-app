@@ -294,6 +294,7 @@ export function CustomerListPageClient() {
       <section
         className="space-y-4 rounded-2xl bg-card p-5 shadow-sm sm:p-7"
         aria-label="顧客一覧の検索とページ操作"
+        data-page-guide="customer-search"
       >
         <div>
           <h2 className="text-lg font-semibold">顧客検索</h2>
@@ -404,10 +405,12 @@ export function CustomerListPageClient() {
       )}
 
       {!searchEnabled && (
-        <CustomerAnalyticsPanel
-          {...analytics}
-          onRetry={() => void analytics.refresh().catch(() => undefined)}
-        />
+        <div data-page-guide="customer-analytics">
+          <CustomerAnalyticsPanel
+            {...analytics}
+            onRetry={() => void analytics.refresh().catch(() => undefined)}
+          />
+        </div>
       )}
       {searchEnabled && isLoading && <CustomerTableSkeleton />}
 
@@ -463,24 +466,28 @@ export function CustomerListPageClient() {
         )}
 
       {searchEnabled && !isLoading && !errorMessage && customers.length > 0 && (
-        <CustomerTable
-          customers={customers}
-          onEdit={handleOpenEditDialog}
-          // 詳細から戻る際も、URLに保持した検索条件とページを復元する。
-          returnPath={`/customers${params.size ? `?${params.toString()}` : ""}`}
-        />
+        <div data-page-guide="customer-results">
+          <CustomerTable
+            customers={customers}
+            onEdit={handleOpenEditDialog}
+            // 詳細から戻る際も、URLに保持した検索条件とページを復元する。
+            returnPath={`/customers${params.size ? `?${params.toString()}` : ""}`}
+          />
+        </div>
       )}
 
       {searchEnabled && !isLoading && !errorMessage && pagination && (
-        <PaginationControls
-          className="border-t pt-4"
-          currentPage={pagination.current_page}
-          totalPages={pagination.total_pages}
-          totalCount={pagination.total_count}
-          perPage={perPage}
-          onPageChange={setCurrentPage}
-          onPerPageChange={handlePerPageChange}
-        />
+        <div data-page-guide="customer-pages">
+          <PaginationControls
+            className="border-t pt-4"
+            currentPage={pagination.current_page}
+            totalPages={pagination.total_pages}
+            totalCount={pagination.total_count}
+            perPage={perPage}
+            onPageChange={setCurrentPage}
+            onPerPageChange={handlePerPageChange}
+          />
+        </div>
       )}
     </div>
   );

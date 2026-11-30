@@ -75,7 +75,11 @@ export function PasswordForm({
       </p>
     );
   return (
-    <form onSubmit={submit} className="max-w-lg space-y-4">
+    <form
+      data-page-guide="password-form"
+      onSubmit={submit}
+      className="max-w-lg space-y-4"
+    >
       <p>
         {target
           ? `${target.name}のパスワードを再設定します。実行する管理者の現在のパスワードを入力してください。`

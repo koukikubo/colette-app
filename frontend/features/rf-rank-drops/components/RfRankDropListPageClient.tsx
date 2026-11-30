@@ -91,7 +91,7 @@ export function RfRankDropListPageClient() {
           低下予定
         </NavigationLink>
       </nav>
-      <header>
+      <header data-page-guide="rf-drops-period">
         <PageHeading>今月のRFランク低下顧客</PageHeading>
         <p className="mt-1 text-sm text-muted-foreground">
           当月初日から今日までにランクが低下した顧客を一覧で確認できます。
@@ -171,7 +171,10 @@ export function RfRankDropListPageClient() {
                 </p>
               ) : (
                 <>
-                  <div className="rounded-lg border">
+                  <div
+                    data-page-guide="rf-drops-results"
+                    className="rounded-lg border"
+                  >
                     <Table>
                       <TableCaption className="sr-only">
                         今月RFランクが低下した顧客一覧

@@ -176,7 +176,10 @@ export function ReservationListPage({ targetDate }: ReservationListPageProps) {
           更新できませんでした。表示は前回取得した内容です。{errorMessage}
         </p>
       )}
-      <section aria-labelledby="reservation-summary-heading">
+      <section
+        aria-labelledby="reservation-summary-heading"
+        data-page-guide="reservation-summary"
+      >
         <h2 id="reservation-summary-heading" className="sr-only">
           表示日の予約サマリー
         </h2>

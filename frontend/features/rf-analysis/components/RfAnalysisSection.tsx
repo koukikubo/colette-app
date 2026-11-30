@@ -47,7 +47,7 @@ export function RfAnalysisSection({ reloadKey = 0 }: RfAnalysisSectionProps) {
   }
   if (errorMessage) {
     return (
-      <section aria-label="RF分析結果">
+      <section data-page-guide="rf-overview" aria-label="RF分析結果">
         <div
           role="alert"
           className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive"
@@ -60,7 +60,7 @@ export function RfAnalysisSection({ reloadKey = 0 }: RfAnalysisSectionProps) {
 
   if (!analysis) {
     return (
-      <section aria-label="RF分析結果">
+      <section data-page-guide="rf-overview" aria-label="RF分析結果">
         <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
           適用中のRF計算結果がありません。RF計算を実行して結果を適用してください。
         </p>
@@ -69,8 +69,12 @@ export function RfAnalysisSection({ reloadKey = 0 }: RfAnalysisSectionProps) {
   }
 
   return (
-    <section aria-label="RF分析結果" className="space-y-4">
-      <Card>
+    <section
+      data-page-guide="rf-overview"
+      aria-label="RF分析結果"
+      className="space-y-4"
+    >
+      <Card data-page-guide="rf-current">
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle>
@@ -155,7 +159,7 @@ export function RfAnalysisSection({ reloadKey = 0 }: RfAnalysisSectionProps) {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card data-page-guide="rf-year">
         <CardHeader>
           <CardTitle>前年同月</CardTitle>
           <CardDescription>

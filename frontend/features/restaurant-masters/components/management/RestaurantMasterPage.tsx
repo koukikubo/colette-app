@@ -105,7 +105,10 @@ export function RestaurantMasterMasterPage() {
   }
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      <div
+        data-page-guide="seat-controls"
+        className="flex items-start justify-between gap-4"
+      >
         <PermissionGate resource="masters">
           <Button
             type="button"
@@ -181,10 +184,12 @@ export function RestaurantMasterMasterPage() {
         )}
         {!isLoading && !error && hasRestaurantMasters && (
           <>
-            <RestaurantMasterTable
-              RestaurantMasters={RestaurantMasters}
-              onEdit={handleEdit}
-            />
+            <div data-page-guide="seat-table">
+              <RestaurantMasterTable
+                RestaurantMasters={RestaurantMasters}
+                onEdit={handleEdit}
+              />
+            </div>
           </>
         )}
       </div>

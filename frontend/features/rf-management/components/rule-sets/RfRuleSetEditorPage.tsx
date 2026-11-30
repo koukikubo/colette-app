@@ -103,10 +103,12 @@ export function RfRuleSetEditorPage({ ruleSetId }: RfRuleSetEditorPageProps) {
         </div>
       </header>
 
-      <RfRuleSetDraftEditor
-        key={`${ruleSet.id}-${ruleSet.lock_version}`}
-        ruleSet={ruleSet}
-      />
+      <div data-page-guide="rf-rule-editor">
+        <RfRuleSetDraftEditor
+          key={`${ruleSet.id}-${ruleSet.lock_version}`}
+          ruleSet={ruleSet}
+        />
+      </div>
     </div>
   );
 }

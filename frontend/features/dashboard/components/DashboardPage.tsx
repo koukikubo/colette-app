@@ -32,13 +32,13 @@ export function DashboardPage() {
   // 定期・フォーカス復帰時の再取得はしない。画面表示時と明示的な更新で取得する。
   return (
     <div className="colette-page">
-      <header className="flex justify-end">
+      <header data-page-guide="dashboard-refresh" className="flex justify-end">
         <Button variant="outline" onClick={refreshDashboard}>
           最新情報に更新
         </Button>
       </header>
       <DashboardAnalyticsPanel reload={reload} />
-      <details className="colette-surface">
+      <details data-page-guide="dashboard-today" className="colette-surface">
         <summary className="cursor-pointer text-lg font-semibold">
           本日の予約状況
         </summary>
