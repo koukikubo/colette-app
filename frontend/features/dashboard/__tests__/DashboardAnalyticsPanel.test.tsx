@@ -21,6 +21,11 @@ it("算出不能とRF未計算を示し、期間変更でグラフと表の実�
         overdue_customers: 0,
       },
       rf: null,
+      reservation_comparison: {
+        month: "2026-11",
+        previous_month: "2025-11",
+        days: [],
+      },
       monthly_series: Array.from({ length: 12 }, (_, index) => ({
         month: `2026-${String(index + 1).padStart(2, "0")}`,
         reservations: index,
@@ -40,6 +45,7 @@ it("算出不能とRF未計算を示し、期間変更でグラフと表の実�
   expect(
     screen.getByText(/適用済みのRF計算結果がありません/),
   ).toBeInTheDocument();
+  await user.click(screen.getByText("月別：従来の予約・来店の推移"));
   await user.selectOptions(
     screen.getByRole("combobox", { name: "表示期間" }),
     "3",

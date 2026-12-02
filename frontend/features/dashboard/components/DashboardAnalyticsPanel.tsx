@@ -4,6 +4,9 @@ import { useState } from "react";
 import { useApiRead } from "@/hooks/useApiRead";
 import type { DashboardAnalytics } from "../types";
 
+import { ReservationComparisonChart } from "./ReservationComparisonChart";
+import { MonthlyReservationChart } from "./MonthlyReservationChart";
+
 const INSIGHTS = [
   [
     "regular",
@@ -39,10 +42,6 @@ export function DashboardAnalyticsPanel({ reload }: { reload: number }) {
   if (!data) return null;
   const kpi = data.kpis;
   const series = data.monthly_series.slice(-months);
-  const maximum = Math.max(
-    1,
-    ...series.flatMap((point) => [point.reservations, point.visits]),
-  );
   const values = [
     [
       "今月の予約",
@@ -104,8 +103,21 @@ export function DashboardAnalyticsPanel({ reload }: { reload: number }) {
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 id="visit-trend-title" className="text-lg font-semibold">
-              予約・来店の推移
+              予約・キャンセルの前年比較
             </h3>
+          </div>
+          <details open>
+            <summary className="colette-disclosure">
+              日別：今年・前年の予約とキャンセル
+            </summary>
+            <ReservationComparisonChart
+              comparison={data.reservation_comparison}
+            />
+          </details>
+          <details>
+            <summary className="colette-disclosure">
+              月別：従来の予約・来店の推移
+            </summary>
             <label className="text-sm">
               表示期間{" "}
               <select
@@ -120,81 +132,49 @@ export function DashboardAnalyticsPanel({ reload }: { reload: number }) {
                 ))}
               </select>
             </label>
-          </div>
-          <p className="flex flex-wrap gap-4 text-sm">
-            <span>
-              <span
-                aria-hidden="true"
-                className="mr-2 inline-block size-3 bg-chart-2"
-              />
-              予約（件）
-            </span>
-            <span>
-              <span
-                aria-hidden="true"
-                className="mr-2 inline-block size-3 bg-primary"
-              />
-              来店（件）
-            </span>
-          </p>
-          {/* 表示月数で文字サイズや高さが変わらない、固定高の棒グラフ。 */}
-          <div
-            role="img"
-            aria-label="月別の予約件数と来店件数。正確な値は下の表でも確認できます。"
-            className="max-w-full overflow-x-auto"
-          >
-            <div
-              className="flex items-end gap-3 pt-4"
-              style={{ minWidth: `${series.length * 56}px` }}
-            >
-              {series.map((point) => (
-                <div key={point.month} className="min-w-0 flex-1 text-center">
-                  <div className="flex h-44 items-end justify-center gap-1">
-                    <div
-                      title={`${point.month} 予約${point.reservations}件`}
-                      className="w-7 max-w-[40%] bg-chart-2"
-                      style={{
-                        height: `${(point.reservations / maximum) * 100}%`,
-                      }}
-                    />
-                    <div
-                      title={`${point.month} 来店${point.visits}件`}
-                      className="w-7 max-w-[40%] bg-primary"
-                      style={{ height: `${(point.visits / maximum) * 100}%` }}
-                    />
-                  </div>
-                  <p className="mt-3 whitespace-nowrap text-xs">
-                    {point.month.slice(2)}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-          <details>
-            <summary className="colette-disclosure">数値を表で確認</summary>
-            <table className="mt-3 w-full text-sm">
-              <caption className="sr-only">月別予約・来店件数</caption>
-              <thead>
-                <tr>
-                  <th scope="col">年月</th>
-                  <th scope="col">予約（件）</th>
-                  <th scope="col">来店（件）</th>
-                </tr>
-              </thead>
-              <tbody>
-                {series.map((point) => (
-                  <tr key={point.month}>
-                    <th scope="row">{point.month}</th>
-                    <td className="text-center">{point.reservations}</td>
-                    <td className="text-center">{point.visits}</td>
+            <p className="flex flex-wrap gap-4 text-sm">
+              <span>
+                <span
+                  aria-hidden="true"
+                  className="mr-2 inline-block size-3 bg-chart-2"
+                />
+                予約（件）
+              </span>
+              <span>
+                <span
+                  aria-hidden="true"
+                  className="mr-2 inline-block size-3 bg-primary"
+                />
+                来店（件）
+              </span>
+            </p>
+            <MonthlyReservationChart series={series} />
+            <details>
+              <summary className="colette-disclosure">数値を表で確認</summary>
+              <table className="mt-3 w-full text-sm">
+                <caption className="sr-only">月別予約・来店件数</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">年月</th>
+                    <th scope="col">予約（件）</th>
+                    <th scope="col">来店（件）</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {series.map((point) => (
+                    <tr key={point.month}>
+                      <th scope="row">{point.month}</th>
+                      <td className="text-center">{point.reservations}</td>
+                      <td className="text-center">{point.visits}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </details>
+            <p className="text-xs text-muted-foreground">
+              当月の予約には今後の予定を含み、来店は今日までの実績です。
+            </p>
           </details>
-          <p className="text-xs text-muted-foreground">
-            当月の予約には今後の予定を含み、来店は今日までの実績です。
-          </p>
         </section>
         <section
           className="colette-surface space-y-4"

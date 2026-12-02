@@ -30,6 +30,11 @@ const analytics = {
     returning_customer_ratio: null,
     overdue_customers: 0,
   },
+  reservation_comparison: {
+    month: "2026-11",
+    previous_month: "2025-11",
+    days: [],
+  },
   monthly_series: Array.from({ length: 12 }, (_, i) => ({
     month: i === 11 ? "2027-01" : `2026-${String(i + 2).padStart(2, "0")}`,
     reservations: 0,
@@ -102,6 +107,7 @@ it("両APIは表示時と手動操作時だけ取得し、期間切替や時刻�
   mocks.api.mockImplementation(success);
   await act(async () => renderWithRole(<DashboardPage />, "operator"));
   expect(mocks.api).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByText("月別：従来の予約・来店の推移"));
   await act(async () => {
     fireEvent.change(screen.getByRole("combobox", { name: "表示期間" }), {
       target: { value: "12" },
@@ -111,6 +117,7 @@ it("両APIは表示時と手動操作時だけ取得し、期間切替や時刻�
     document.dispatchEvent(new Event("visibilitychange"));
   });
   expect(mocks.api).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByText("月別：従来の予約・来店の推移"));
   await act(async () =>
     fireEvent.click(screen.getByRole("button", { name: "最新情報に更新" })),
   );

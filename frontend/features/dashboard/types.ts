@@ -1,3 +1,18 @@
+export type ReservationComparisonDay = {
+  date: string;
+  previous_date: string | null;
+  reservations: number;
+  cancellations: number;
+  previous_reservations: number | null;
+  previous_cancellations: number | null;
+  difference: number | null;
+  percent: number | null;
+};
+export type ReservationComparison = {
+  month: string;
+  previous_month: string;
+  days: ReservationComparisonDay[];
+};
 export type InsightCustomer = {
   id: number;
   name: string;
@@ -17,6 +32,7 @@ export type DashboardAnalytics = {
     returning_customer_ratio: number | null;
     overdue_customers: number;
   };
+  reservation_comparison: ReservationComparison;
   monthly_series: { month: string; reservations: number; visits: number }[];
   rf: null | {
     calculation_run_id: number;

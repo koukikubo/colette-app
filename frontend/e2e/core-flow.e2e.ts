@@ -481,6 +481,46 @@ test("分析ダッシュボードとタブレット表示", async ({ page }) => 
     page.getByRole("heading", { name: "店舗とお客様の傾向" }),
   ).toBeVisible();
   await expect(dashboardAlert).not.toBeVisible();
+  // Railsの実レスポンスと日別の予約・取消・前年比を照合する。
+  const comparison = analytics.reservation_comparison;
+  await expect(
+    page.getByRole("combobox", { name: "詳細を見る日付" }),
+  ).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "詳細を見る日付" })
+    .selectOption(String(comparison.days.length - 1));
+  const day = comparison.days[comparison.days.length - 1];
+  await expect(
+    page.getByRole("status").filter({ hasText: day.date }),
+  ).toContainText(
+    `今年：予約 ${day.reservations}件・キャンセル ${day.cancellations}件`,
+  );
+  await page.getByText("日別の数値を表で確認", { exact: true }).click();
+  const dailyTable = page.getByRole("table", {
+    name: "日別の予約・キャンセル・前年との差",
+  });
+  await expect(dailyTable.getByRole("row")).toHaveCount(
+    comparison.days.length + 1,
+  );
+  const dailyRow = dailyTable.getByRole("row").filter({ hasText: day.date });
+  await expect(dailyRow.getByRole("cell").nth(0)).toHaveText(
+    String(day.reservations),
+  );
+  await expect(dailyRow.getByRole("cell").nth(1)).toHaveText(
+    String(day.cancellations),
+  );
+  await page.getByText("日別の数値を表で確認", { exact: true }).click();
+  // RechartsのaccessibilityLayerから矢印キーでTooltipを開ける。
+  await page.getByRole("application").first().press("ArrowRight");
+  await expect(page.locator(".recharts-tooltip-wrapper").first()).toBeVisible();
+  await captureDashboard(page, "test-results/dashboard-228-daily-desktop.png");
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await captureDashboard(page, "test-results/dashboard-228-daily-mobile.png");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByText("月別：従来の予約・来店の推移", { exact: true }).click();
   await page.getByText("数値を表で確認", { exact: true }).press("Enter");
   const table = page.getByRole("table", { name: "月別予約・来店件数" });
   for (const months of [3, 6, 12]) {
