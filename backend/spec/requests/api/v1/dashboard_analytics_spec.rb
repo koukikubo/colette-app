@@ -27,6 +27,8 @@ RSpec.describe "店舗と顧客の分析", type: :request do
     expect(data.dig("kpis", "returning_customer_ratio")).to be_nil
     expect(data["rf"]).to be_nil
     expect(data["monthly_series"].size).to eq(12)
+    expect(data.dig("reservation_comparison", "days").size).to eq(30)
+    expect(data.dig("reservation_comparison", "days", 0)).to include("reservations" => 0, "previous_reservations" => 0, "percent" => nil)
     expect(data["insights"].values.map { |group| group["count"] }).to eq([ 0, 0, 0, 0 ])
   end
 
