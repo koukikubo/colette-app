@@ -4,6 +4,7 @@ import * as React from "react";
 
 import {
   Armchair,
+  BellIcon,
   CalendarDaysIcon,
   LayoutDashboardIcon,
   SettingsIcon,
@@ -108,6 +109,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             },
             data.navMain[2],
           ]}
+        />
+        <NavMain
+          title="共有"
+          guideTarget="notices"
+          items={[{ title: "お知らせ", url: "/notices", icon: <BellIcon /> }]}
         />
         <NavMain
           guideTarget="customers"

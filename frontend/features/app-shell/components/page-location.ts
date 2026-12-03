@@ -4,6 +4,11 @@ export type HeaderLocation = {
 };
 
 export function resolveHeaderLocation(pathname: string): HeaderLocation {
+  if (pathname === "/notices/new")
+    return { section: "お知らせ", page: "新規登録" };
+  if (/^\/notices\/[^/]+$/.test(pathname))
+    return { section: "お知らせ", page: "詳細" };
+  if (pathname === "/notices") return { section: "お知らせ", page: "一覧" };
   if (pathname === "/reservations/new") {
     return { section: "予約管理", page: "新規予約登録" };
   }
@@ -77,6 +82,7 @@ const contentHeadingPages = new Set([
 // 本文が業務名または専用見出しを持つ画面では、共通側でH1を重ねない。
 export function pageSuppliesHeading(pathname: string) {
   return (
+    pathname.startsWith("/notices") ||
     contentHeadingPages.has(pathname) ||
     /^\/customers\/[^/]+$/.test(pathname) ||
     /^\/rf-management\/[^/]+\/edit$/.test(pathname)

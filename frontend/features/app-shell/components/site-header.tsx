@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 
+import { NoticeBell } from "@/features/notices/components/NoticeBell";
 import { HelpButton } from "@/features/help/components/HelpButton";
 import { Brand } from "./brand";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -46,7 +47,8 @@ export function SiteHeader() {
             </>
           )}
         </nav>
-        <div className="ml-auto shrink-0">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          <NoticeBell />
           <HelpButton />
         </div>
       </div>

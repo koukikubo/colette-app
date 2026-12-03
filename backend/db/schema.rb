@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gist"
   enable_extension "pg_catalog.plpgsql"
@@ -84,6 +84,52 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_010000) do
     t.datetime "window_started_at", null: false
     t.integer "attempts", default: 0, null: false
     t.index ["key_digest"], name: "index_login_throttles_on_key_digest", unique: true
+  end
+
+  create_table "notice_changes", force: :cascade do |t|
+    t.bigint "notice_id", null: false
+    t.bigint "staff_id", null: false
+    t.string "operation", null: false
+    t.string "key_digest", limit: 64, null: false
+    t.string "request_digest", limit: 64, null: false
+    t.jsonb "before_state", default: {}, null: false
+    t.jsonb "after_state", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.index ["notice_id"], name: "index_notice_changes_on_notice_id"
+    t.index ["staff_id", "key_digest"], name: "index_notice_changes_on_staff_id_and_key_digest", unique: true
+    t.index ["staff_id"], name: "index_notice_changes_on_staff_id"
+    t.check_constraint "operation::text = ANY (ARRAY['create'::character varying, 'update'::character varying, 'cancel'::character varying, 'restore'::character varying]::text[])", name: "notice_change_operation_valid"
+  end
+
+  create_table "notice_reads", force: :cascade do |t|
+    t.bigint "notice_id", null: false
+    t.bigint "staff_id", null: false
+    t.integer "read_version", null: false
+    t.datetime "read_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["notice_id", "staff_id"], name: "index_notice_reads_on_notice_id_and_staff_id", unique: true
+    t.index ["notice_id"], name: "index_notice_reads_on_notice_id"
+    t.index ["staff_id"], name: "index_notice_reads_on_staff_id"
+    t.check_constraint "read_version >= 0", name: "notice_read_version_valid"
+  end
+
+  create_table "notices", force: :cascade do |t|
+    t.string "title", limit: 120, null: false
+    t.text "body", null: false
+    t.date "event_on"
+    t.datetime "remind_at"
+    t.datetime "canceled_at"
+    t.integer "lock_version", default: 0, null: false
+    t.bigint "created_by_staff_id", null: false
+    t.bigint "updated_by_staff_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["canceled_at", "created_at"], name: "index_notices_on_canceled_at_and_created_at"
+    t.index ["created_by_staff_id"], name: "index_notices_on_created_by_staff_id"
+    t.index ["event_on"], name: "index_notices_on_event_on"
+    t.index ["updated_by_staff_id"], name: "index_notices_on_updated_by_staff_id"
+    t.check_constraint "lock_version >= 0 AND char_length(btrim(title::text)) > 0 AND char_length(btrim(body)) >= 1 AND char_length(btrim(body)) <= 10000", name: "notice_content_valid"
   end
 
   create_table "reservation_creation_requests", force: :cascade do |t|
@@ -435,6 +481,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_010000) do
   add_foreign_key "customers", "staffs", column: "created_by_staff_id"
   add_foreign_key "customers", "staffs", column: "updated_by_staff_id"
   add_foreign_key "customers", "standard_list_masters", column: "customer_rank_id"
+  add_foreign_key "notice_changes", "notices"
+  add_foreign_key "notice_changes", "staffs"
+  add_foreign_key "notice_reads", "notices"
+  add_foreign_key "notice_reads", "staffs"
+  add_foreign_key "notices", "staffs", column: "created_by_staff_id"
+  add_foreign_key "notices", "staffs", column: "updated_by_staff_id"
   add_foreign_key "reservation_creation_requests", "reservations"
   add_foreign_key "reservation_creation_requests", "staffs"
   add_foreign_key "reservation_result_changes", "reservations"

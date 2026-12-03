@@ -265,7 +265,11 @@ describe("全画面のヘルプと初回案内", () => {
     await user.click(
       screen.getByRole("button", { name: "基本操作の案内を最初から見る" }),
     );
-    for (let i = 0; i < 4; i++)
+    for (
+      let i = 0;
+      i < 10 && screen.queryByRole("button", { name: "次へ" });
+      i++
+    )
       await user.click(screen.getByRole("button", { name: "次へ" }));
     await user.click(screen.getByRole("button", { name: "案内を完了" }));
     await waitFor(() =>

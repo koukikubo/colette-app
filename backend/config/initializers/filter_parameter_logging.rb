@@ -12,3 +12,6 @@ Rails.application.config.filter_parameters += [
   :name, :kana, :phone, :address, :postal, :birthday, :memo, :note,
   :query, :keyword, :search, :company, :reason
 ]
+
+# 社内連絡と閲覧署名、検索本文もリクエストログへ残さない。
+Rails.application.config.filter_parameters += [ :notice, :notice_read, /\Aq\z/ ]

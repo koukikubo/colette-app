@@ -1,7 +1,8 @@
 "use client";
 import { useContext, type ReactNode } from "react";
 import { AuthContext } from "../../providers/AuthProvider";
-export type WriteResource = "customers" | "reservations" | "masters";
+export type WriteResource =
+  "customers" | "reservations" | "masters" | "notices";
 export function canWrite(role: string | undefined, resource: WriteResource) {
   return role === "owner" || (role === "operator" && resource !== "masters");
 }
