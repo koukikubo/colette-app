@@ -50,7 +50,12 @@ test("全機能のヘルプとスポットライト案内を使い、完了状�
   await expect(
     page.getByRole("heading", { name: "予約管理", exact: true }),
   ).toBeVisible();
-  for (let index = 0; index < 4; index++)
+  for (
+    let index = 0;
+    index < 10 &&
+    (await page.getByRole("button", { name: "次へ", exact: true }).isVisible());
+    index++
+  )
     await page.getByRole("button", { name: "次へ", exact: true }).click();
   const stored = page.waitForResponse(
     (response) =>

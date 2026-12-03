@@ -10,7 +10,7 @@ module Reservations
       # 同時登録があっても件数と人数が異なる時点の値にならないよう、同一SQLで取得する。
       daily = relation.group(expression).pluck(expression, Arel.sql("COUNT(*)"), Arel.sql("SUM(guest_count)"))
         .to_h { |day, count, guests| [ day, [ count, guests ] ] }
-      { month: month, days: (start...start.next_month).map { |day|
+      { month: month, notices: Notice.active.where(event_on: start...start.next_month).order(:event_on, :id).pluck(:id, :title, :event_on).map { |id, title, date| { id: id, title: title, event_on: date.iso8601 } }, days: (start...start.next_month).map { |day|
         count, guests = daily.fetch(day, [ 0, 0 ])
         { date: day.iso8601, reservation_count: count, guest_count: guests }
       } }

@@ -2,6 +2,15 @@ Rails.application.routes.draw do
   get "up", to: "rails/health#show", as: :rails_health_check
   namespace :api do
     namespace :v1 do
+      resources :notices, only: %i[index show create update] do
+        collection { get :summary }
+        member do
+          post :cancel
+          post :restore
+          get :history
+        end
+        resource :read, only: :create, controller: "notice_reads"
+      end
       resource :reservation_calendar, only: :show, controller: "reservation_calendars"
       resource :customer_analytics, only: :show, controller: "customer_analytics"
       resource :dashboard_analytics, only: :show, controller: "dashboard_analytics"

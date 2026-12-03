@@ -26,6 +26,31 @@ route(
   "dashboard",
   data("dashboard/types", "DashboardAnalytics"),
 );
+route("GET", "notices", "notice", data("notices/types", "NoticePage"));
+route(
+  "GET",
+  "notices/summary",
+  "notice",
+  data("notices/types", "NoticeSummary"),
+);
+route(
+  "GET",
+  "notices/:id/history",
+  "notice",
+  data("notices/types", "NoticeHistory"),
+);
+route(
+  "GET|POST|PATCH",
+  "notices(?:/:id(?:/cancel|/restore)?)?",
+  "notice",
+  `import("@/features/notices/types").NoticeResponse`,
+);
+route(
+  "POST",
+  "notices/:id/read",
+  "notice",
+  `import("@/lib/api/api-client").ApiSuccessResponse<{ recorded: boolean }>`,
+);
 const customers = "customers/api/customer-api";
 route(
   "GET",

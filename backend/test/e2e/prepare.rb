@@ -8,3 +8,6 @@ password = ENV.fetch("E2E_PASSWORD")
 master = StaffMaster.create!(code: "E2E_OWNER", name: "E2E管理者", role_code: "owner", employment_started_on: Date.current - 1.year)
 master.create_staff!(password: password, password_confirmation: password, login_enabled: true)
 puts "E2E fixtures prepared"
+
+viewer = StaffMaster.create!(code: "E2E_VIEWER", name: "E2E閲覧担当者", role_code: "viewer", employment_started_on: Date.current - 1.year)
+Staff.create!(staff_master: viewer, password: password, password_confirmation: password)

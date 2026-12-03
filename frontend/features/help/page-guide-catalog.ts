@@ -19,6 +19,49 @@ const step = (
 
 // 実際の画面のセクションと基本操作を対応させる。登録・保存・タブ変更は代行しない。
 const pages: Record<string, PageGuideStep[]> = {
+  notices: [
+    step(
+      "notice-bell",
+      "通知を確認する",
+      "ベルを開くと新規・更新・リマインドの対象を確認できます。詳細を読むまで全件を既読にはしません。",
+    ),
+    step(
+      "notices-search",
+      "条件を選ぶ",
+      "件名・内容を検索し、未読や取消済みへ切り替えます。",
+    ),
+    step(
+      "notices-list",
+      "お知らせを開く",
+      "件名のリンクから詳細を開くと、本人が読んだ版だけが既読になります。",
+    ),
+  ],
+  "notice-new": [
+    step(
+      "notice-form",
+      "連絡を登録する",
+      "件名・内容を入力し、必要な場合だけ対象日や日本時間のリマインド日時を指定して保存します。",
+      "notices",
+    ),
+  ],
+  "notice-detail": [
+    step(
+      "notice-content",
+      "連絡内容を読む",
+      "件名・内容・登録者・更新日時を確認します。",
+    ),
+    step(
+      "notice-reminder",
+      "対象日と再確認日時を見る",
+      "対象日はカレンダーに表示する日、リマインドは再確認を促す日時です。",
+    ),
+    step(
+      "notice-actions",
+      "編集・取消する",
+      "変更操作は確認して行います。取消後も過去の履歴は残ります。",
+      "notices",
+    ),
+  ],
   dashboard: [
     step(
       "dashboard-kpi",
