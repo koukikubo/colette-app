@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { NavUser } from "../components/navigation/nav-user";
+import { AppearanceProvider } from "@/features/appearance/AppearanceProvider";
 
 const mocks = vi.hoisted(() => ({
   logout: vi.fn(),
@@ -31,9 +32,11 @@ describe("NavUser", () => {
 
   it("ログイン中の担当者名を表示する", () => {
     render(
-      <SidebarProvider>
-        <NavUser />
-      </SidebarProvider>,
+      <AppearanceProvider>
+        <SidebarProvider>
+          <NavUser />
+        </SidebarProvider>
+      </AppearanceProvider>,
     );
 
     expect(screen.getByText("店主")).toBeInTheDocument();
@@ -42,9 +45,11 @@ describe("NavUser", () => {
   it("担当者メニューから表示設定を開き、閉じると操作元へ戻れる", async () => {
     const user = userEvent.setup();
     render(
-      <SidebarProvider>
-        <NavUser />
-      </SidebarProvider>,
+      <AppearanceProvider>
+        <SidebarProvider>
+          <NavUser />
+        </SidebarProvider>
+      </AppearanceProvider>,
     );
     const trigger = screen.getByRole("button", { name: /店主/ });
     await user.click(trigger);
@@ -59,9 +64,11 @@ describe("NavUser", () => {
     const user = userEvent.setup();
 
     render(
-      <SidebarProvider>
-        <NavUser />
-      </SidebarProvider>,
+      <AppearanceProvider>
+        <SidebarProvider>
+          <NavUser />
+        </SidebarProvider>
+      </AppearanceProvider>,
     );
 
     await user.click(

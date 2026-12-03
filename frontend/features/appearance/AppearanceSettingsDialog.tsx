@@ -51,7 +51,13 @@ export function AppearanceSettingsDialog({
         className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          returnFocusTo.current?.focus();
+          // 端末回転などで元のメニューが消えた場合は、サイドバー開閉ボタンへ戻す。
+          const trigger = returnFocusTo.current?.isConnected
+            ? returnFocusTo.current
+            : document.querySelector<HTMLButtonElement>(
+                '[data-slot="sidebar-trigger"]',
+              );
+          trigger?.focus();
         }}
       >
         <DialogHeader>

@@ -195,6 +195,15 @@ test("配色を選択・復元し、ログアウトでも保持して入力・�
   await expect(page.locator("html")).toHaveAttribute("data-accent", "blue");
   await page.keyboard.press("Escape");
   await expect(input).toHaveValue("未保存の検索入力");
+  // モバイルでも、サイドメニューから同じ表示設定を開ける。
+  await page
+    .getByRole("button", { name: "Toggle Sidebar", exact: true })
+    .click();
+  await openSettings(page);
+  await expect(
+    page.getByRole("radio", { name: "青（標準）", exact: true }),
+  ).toBeChecked();
+  await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1280, height: 900 });
   await openSettings(page);
   await page.getByRole("radio", { name: "青緑", exact: true }).check();

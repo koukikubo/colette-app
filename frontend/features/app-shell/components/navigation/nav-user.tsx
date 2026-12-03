@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
-import { AppearanceSettingsDialog } from "@/features/appearance/AppearanceSettingsDialog";
+import { useRef } from "react";
+import { useOpenAppearanceSettings } from "@/features/appearance/AppearanceProvider";
 
 import {
   Avatar,
@@ -38,7 +38,7 @@ import { CurrentStaffDisplay } from "../../../staff-auth/components/session/Curr
 
 export function NavUser() {
   const { isMobile } = useSidebar();
-  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const openAppearanceSettings = useOpenAppearanceSettings();
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   return (
@@ -100,7 +100,9 @@ export function NavUser() {
               </DropdownMenuItem> */}
             {/* </DropdownMenuGroup> */}
             {/* <DropdownMenuSeparator /> */}
-            <DropdownMenuItem onSelect={() => setAppearanceOpen(true)}>
+            <DropdownMenuItem
+              onSelect={() => openAppearanceSettings(triggerRef.current)}
+            >
               <PaletteIcon aria-hidden="true" />
               表示設定
             </DropdownMenuItem>
@@ -113,11 +115,6 @@ export function NavUser() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <AppearanceSettingsDialog
-          open={appearanceOpen}
-          onOpenChange={setAppearanceOpen}
-          returnFocusTo={triggerRef}
-        />
       </SidebarMenuItem>
     </SidebarMenu>
   );

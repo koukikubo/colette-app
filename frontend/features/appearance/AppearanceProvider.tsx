@@ -1,6 +1,15 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { AppearanceSettingsDialog } from "./AppearanceSettingsDialog";
 import { ThemeProvider, useTheme } from "next-themes";
 import {
   ACCENT_STORAGE_KEY,
@@ -10,6 +19,33 @@ import {
 } from "./presets";
 
 const attributeValues = Object.fromEntries(accentIds.map((id) => [id, id]));
+
+const OpenSettingsContext = createContext<
+  (trigger: HTMLButtonElement | null) => void
+>(() => {});
+export function useOpenAppearanceSettings() {
+  return useContext(OpenSettingsContext);
+}
+
+// サイドバーがモバイル表示へ切り替わっても、開いている設定と入力を失わない位置に置く。
+function AppearanceSettingsSurface({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const returnFocusTo = useRef<HTMLButtonElement>(null);
+  const openSettings = useCallback((trigger: HTMLButtonElement | null) => {
+    returnFocusTo.current = trigger;
+    setOpen(true);
+  }, []);
+  return (
+    <OpenSettingsContext.Provider value={openSettings}>
+      {children}
+      <AppearanceSettingsDialog
+        open={open}
+        onOpenChange={setOpen}
+        returnFocusTo={returnFocusTo}
+      />
+    </OpenSettingsContext.Provider>
+  );
+}
 
 // 保存値が旧版・不正値だった場合も、CSSと選択表示を標準色へそろえる。
 function ValidateAccent() {
@@ -33,7 +69,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       enableColorScheme={false}
     >
       <ValidateAccent />
-      {children}
+      <AppearanceSettingsSurface>{children}</AppearanceSettingsSurface>
     </ThemeProvider>
   );
 }
