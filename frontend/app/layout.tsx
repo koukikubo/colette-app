@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import "@/styles/appearance.css";
+import { AppearanceProvider } from "@/features/appearance/AppearanceProvider";
 import { HelpCenter } from "@/features/help/components/HelpCenter";
 import { AuthProvider } from "@/features/staff-auth/providers/AuthProvider";
 
@@ -32,13 +34,16 @@ export default function RootLayout({
   return (
     <html
       lang="ja"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <AuthProvider>
-          {children}
-          <HelpCenter />
-        </AuthProvider>
+        <AppearanceProvider>
+          <AuthProvider>
+            {children}
+            <HelpCenter />
+          </AuthProvider>
+        </AppearanceProvider>
       </body>
     </html>
   );

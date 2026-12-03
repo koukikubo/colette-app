@@ -39,6 +39,22 @@ describe("NavUser", () => {
     expect(screen.getByText("店主")).toBeInTheDocument();
   });
 
+  it("担当者メニューから表示設定を開き、閉じると操作元へ戻れる", async () => {
+    const user = userEvent.setup();
+    render(
+      <SidebarProvider>
+        <NavUser />
+      </SidebarProvider>,
+    );
+    const trigger = screen.getByRole("button", { name: /店主/ });
+    await user.click(trigger);
+    await user.click(await screen.findByRole("menuitem", { name: "表示設定" }));
+    expect(screen.getByRole("dialog", { name: "表示設定" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
   it("担当者メニューからログアウトできる", async () => {
     const user = userEvent.setup();
 

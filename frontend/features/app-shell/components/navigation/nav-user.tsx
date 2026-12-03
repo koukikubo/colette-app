@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useRef, useState } from "react";
+import { AppearanceSettingsDialog } from "@/features/appearance/AppearanceSettingsDialog";
 
 import {
   Avatar,
@@ -30,11 +32,14 @@ import {
   // BellIcon,
   LogOutIcon,
   UserRoundIcon,
+  PaletteIcon,
 } from "lucide-react";
 import { CurrentStaffDisplay } from "../../../staff-auth/components/session/CurrentStaffDisplay";
 
 export function NavUser() {
   const { isMobile } = useSidebar();
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   return (
     <SidebarMenu>
@@ -42,6 +47,7 @@ export function NavUser() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
+              ref={triggerRef}
               size="lg"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
@@ -94,6 +100,10 @@ export function NavUser() {
               </DropdownMenuItem> */}
             {/* </DropdownMenuGroup> */}
             {/* <DropdownMenuSeparator /> */}
+            <DropdownMenuItem onSelect={() => setAppearanceOpen(true)}>
+              <PaletteIcon aria-hidden="true" />
+              表示設定
+            </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link href="/account/password">パスワード変更</Link>
             </DropdownMenuItem>
@@ -103,6 +113,11 @@ export function NavUser() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <AppearanceSettingsDialog
+          open={appearanceOpen}
+          onOpenChange={setAppearanceOpen}
+          returnFocusTo={triggerRef}
+        />
       </SidebarMenuItem>
     </SidebarMenu>
   );
