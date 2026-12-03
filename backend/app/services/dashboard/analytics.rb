@@ -56,6 +56,7 @@ module Dashboard
           returning_customer_ratio: monthly.empty? ? nil : (returning.fdiv(monthly.size) * 100).round(1),
           overdue_customers: groups[:overdue].count { |row| row["hidden_at"].nil? } },
         monthly_series: monthly_series,
+        reservation_comparison: ReservationComparison.call(month: @month),
         rf: rf_distribution,
         insights: groups.transform_values { |members|
           visible = members.select { |row| row["hidden_at"].nil? }
