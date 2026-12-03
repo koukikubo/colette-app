@@ -53,7 +53,9 @@ describe("AppSidebar", () => {
       "page",
     );
     expect(screen.getByText("メインメニュー")).toBeInTheDocument();
-    expect(screen.queryByText("お知らせ")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "お知らせ", exact: true }),
+    ).toHaveAttribute("href", "/notices");
     expect(screen.queryByText("顧客ノート")).not.toBeInTheDocument();
   });
 
