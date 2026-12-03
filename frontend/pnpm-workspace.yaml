@@ -1,0 +1,10 @@
+# フロントは整形ツール用のrootとは独立した依存領域として管理する。
+packages: []
+# 既存npmの限定overrideを、同じ親パッケージの範囲で維持する。
+overrides:
+  "@typescript-eslint/typescript-estree>minimatch": "11.0.10"
+  "@ts-morph/common>minimatch": "11.0.10"
+# 既存のインストールスクリプト許可を、バージョン指定のまま引き継ぐ。
+allowBuilds:
+  "esbuild@0.28.2": true
+  "unrs-resolver@1.11.1": true
