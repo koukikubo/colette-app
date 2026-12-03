@@ -59,6 +59,9 @@ test("社内お知らせを再送・共有し、本人別の未読とカレン�
   await expect(
     page.getByText(/保存結果を確認できるまで移動できません/),
   ).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/notices\/new$/);
+  await expect(page.getByLabel("件名（必須）")).toBeDisabled();
   await page
     .getByRole("button", { name: "同じ内容で再試行", exact: true })
     .click();
