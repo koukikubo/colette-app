@@ -50,7 +50,15 @@ it("競合後は最新内容と比較し、自分の入力を保持して新し�
     new ApiClientError("他の担当者が更新しました", 409),
   );
   mocks.fetch.mockResolvedValue({
-    data: { notice: { ...notice, title: "他の人の内容", lock_version: 1 } },
+    data: {
+      notice: {
+        ...notice,
+        title: "他の人の内容",
+        lock_version: 1,
+        event_on: "2026-12-05",
+        remind_at: "2026-12-05T08:00:00Z",
+      },
+    },
   });
   const user = userEvent.setup();
   render(
@@ -61,6 +69,13 @@ it("競合後は最新内容と比較し、自分の入力を保持して新し�
   await user.click(screen.getByRole("button", { name: "保存する" }));
   await user.click(screen.getByRole("button", { name: "最新内容と比較" }));
   expect(await screen.findByText("他の人の内容")).toBeVisible();
+  expect(screen.getByText("最新の対象日").parentElement).toHaveTextContent(
+    "2026-12-05",
+  );
+  expect(
+    screen.getByText("最新のリマインド日時（日本時間）").parentElement,
+  ).toHaveTextContent("2026/12/05 17:00");
+  expect(screen.getByLabelText("対象日（任意）")).toHaveValue("");
   await user.click(
     screen.getByRole("button", {
       name: "最新内容を確認して自分の入力を再編集",

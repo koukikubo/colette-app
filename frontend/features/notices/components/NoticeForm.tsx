@@ -178,6 +178,16 @@ export function NoticeForm({
                 更新：{latest.updated_by_name} ／{" "}
                 {noticeTime(latest.updated_at)}
               </p>
+              <dl className="grid gap-2 text-sm">
+                <div>
+                  <dt>最新の対象日</dt>
+                  <dd>{latest.event_on ?? "なし"}</dd>
+                </div>
+                <div>
+                  <dt>最新のリマインド日時（日本時間）</dt>
+                  <dd>{noticeTime(latest.remind_at)}</dd>
+                </div>
+              </dl>
               <p className="font-medium break-words">{latest.title}</p>
               <p className="whitespace-pre-wrap break-words">{latest.body}</p>
               {latest.canceled_at ? (
