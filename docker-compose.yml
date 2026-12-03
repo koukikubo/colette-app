@@ -10,12 +10,14 @@ services:
     tty: true
     working_dir: /frontend
     environment:
-      RAILS_API_URL: http://backend:3000
+      RAILS_API_URL: http://colette_backend:3000
 
     volumes:
       - ./frontend:/frontend
       - frontend_pnpm_node_modules:/frontend/node_modules
       - frontend_pnpm_store:/pnpm/store
+      # ホスト起動とDockerでNext.jsの生成物を共有しない。
+      - frontend_next:/frontend/.next
     ports:
       - "3010:3000"
     command: sh -c "pnpm install --frozen-lockfile --store-dir /pnpm/store &&
@@ -78,4 +80,5 @@ volumes:
   frontend_node_modules:
   frontend_pnpm_node_modules:
   frontend_pnpm_store:
+  frontend_next:
   backend_bundle:

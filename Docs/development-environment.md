@@ -15,7 +15,7 @@ pnpm install --frozen-lockfile
 
 rootの整形ツールとfrontendは独立したlockfileで管理する。フロントのoverride・インストールスクリプト許可は`frontend/pnpm-workspace.yaml`に置く。通常の更新でlockfileを省略したり、全スクリプトを無条件に許可したりしない。
 
-Dockerは新しい`frontend_pnpm_node_modules`と`frontend_pnpm_store`を使う。旧`frontend_node_modules`は復旧用に残し、DB用volumeとともに削除しない。切替は`docker compose up -d --no-deps --build frontend`でフロントだけを対象にする。ホスト起動が3010番を使っている場合は、Dockerの疎通を別ポートで確認してからホスト起動を終了する。
+Dockerは新しい`frontend_pnpm_node_modules`と`frontend_pnpm_store`を使い、Next.jsの生成物は`frontend_next`へ分離する。旧`frontend_node_modules`は復旧用に残し、DB用volumeとともに削除しない。切替は`docker compose up -d --no-deps --build frontend`でフロントだけを対象にする。ホスト起動が3010番を使っている場合は、Dockerの疎通を別ポートで確認してからホスト起動を終了する。
 
 ## 検証入口
 
