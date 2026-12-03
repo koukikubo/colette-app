@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
   read: vi.fn(),
   save: vi.fn(),
+  change: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
@@ -20,7 +21,7 @@ vi.mock("@/lib/api/api-client", async (original) => ({
 vi.mock("../api", () => ({
   readNotice: mocks.read,
   saveNotice: mocks.save,
-  changeNotice: vi.fn(),
+  changeNotice: mocks.change,
   fetchNotice: vi.fn(),
   notifyNoticesChanged: vi.fn(),
 }));
@@ -124,4 +125,31 @@ it("編集中や保存応答喪失中の通知移動を止め、入力と再送�
   mocks.save.mockResolvedValueOnce({ data: { notice } });
   await user.click(screen.getByRole("button", { name: "同じ内容で再試行" }));
   expect(mocks.save.mock.calls[1]).toEqual(mocks.save.mock.calls[0]);
+});
+
+it("取消の応答喪失時も再読み込みとBackを保護し、同じキーで再試行する", async () => {
+  const user = userEvent.setup();
+  mocks.change.mockRejectedValueOnce(new Error("応答喪失"));
+  render(<NoticeDetailPage id={1} />);
+  await user.click(
+    await screen.findByRole("button", { name: "お知らせを取り消す" }),
+  );
+  await user.click(screen.getByRole("button", { name: "確定する" }));
+  await screen.findByRole("button", { name: "同じ操作を再試行" });
+  const unload = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(unload);
+  expect(unload.defaultPrevented).toBe(true);
+  const forward = vi
+    .spyOn(window.history, "forward")
+    .mockImplementation(() => {});
+  act(() => window.dispatchEvent(new PopStateEvent("popstate")));
+  expect(forward).toHaveBeenCalled();
+  expect(
+    screen.getByText(/保存結果を確認できるまで移動できません/),
+  ).toBeVisible();
+  forward.mockRestore();
+  mocks.change.mockResolvedValueOnce({ data: { notice } });
+  await user.click(screen.getByRole("button", { name: "同じ操作を再試行" }));
+  await waitFor(() => expect(mocks.change).toHaveBeenCalledTimes(2));
+  expect(mocks.change.mock.calls[1]).toEqual(mocks.change.mock.calls[0]);
 });

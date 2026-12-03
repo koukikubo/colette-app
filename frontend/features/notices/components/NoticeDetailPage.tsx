@@ -18,6 +18,7 @@ import {
 import { NoticeForm } from "./NoticeForm";
 import { changeNotice, notifyNoticesChanged, readNotice } from "../api";
 import { noticeTime } from "../display";
+import { useNoticeDraftGuard } from "../useNoticeDraftGuard";
 import type { NoticeDetail, NoticeHistory } from "../types";
 // 変更履歴はページ単位で取得し、件数が増えても過去の訂正を確認できる。
 function History({ id }: { id: number }) {
@@ -84,6 +85,11 @@ function History({ id }: { id: number }) {
       )}
     </div>
   );
+}
+// 取消処理は入力フォームとは独立しているため、結果が確定するまで遷移を保護する。
+function PendingMutationGuard() {
+  const guard = useNoticeDraftGuard(false, true);
+  return guard.message ? <p role="status">{guard.message}</p> : null;
 }
 export function NoticeDetailPage({ id }: { id: number }) {
   const params = useSearchParams();
@@ -300,6 +306,7 @@ export function NoticeDetailPage({ id }: { id: number }) {
         }}
       >
         <AlertDialogContent>
+          {(busy || uncertain) && <PendingMutationGuard />}
           <AlertDialogHeader>
             <AlertDialogTitle>
               {action === "restore"
