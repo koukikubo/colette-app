@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { NavUser } from "../components/navigation/nav-user";
+import { AppearanceProvider } from "@/features/appearance/AppearanceProvider";
 
 const mocks = vi.hoisted(() => ({
   logout: vi.fn(),
@@ -31,21 +32,43 @@ describe("NavUser", () => {
 
   it("ログイン中の担当者名を表示する", () => {
     render(
-      <SidebarProvider>
-        <NavUser />
-      </SidebarProvider>,
+      <AppearanceProvider>
+        <SidebarProvider>
+          <NavUser />
+        </SidebarProvider>
+      </AppearanceProvider>,
     );
 
     expect(screen.getByText("店主")).toBeInTheDocument();
+  });
+
+  it("担当者メニューから表示設定を開き、閉じると操作元へ戻れる", async () => {
+    const user = userEvent.setup();
+    render(
+      <AppearanceProvider>
+        <SidebarProvider>
+          <NavUser />
+        </SidebarProvider>
+      </AppearanceProvider>,
+    );
+    const trigger = screen.getByRole("button", { name: /店主/ });
+    await user.click(trigger);
+    await user.click(await screen.findByRole("menuitem", { name: "表示設定" }));
+    expect(screen.getByRole("dialog", { name: "表示設定" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 
   it("担当者メニューからログアウトできる", async () => {
     const user = userEvent.setup();
 
     render(
-      <SidebarProvider>
-        <NavUser />
-      </SidebarProvider>,
+      <AppearanceProvider>
+        <SidebarProvider>
+          <NavUser />
+        </SidebarProvider>
+      </AppearanceProvider>,
     );
 
     await user.click(

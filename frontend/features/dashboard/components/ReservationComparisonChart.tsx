@@ -1,7 +1,14 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+  type MouseHandlerDataParam,
+} from "recharts";
 import {
   ChartContainer,
   ChartTooltip,
@@ -62,6 +69,18 @@ export function ReservationComparisonChart({
   const days = comparison.days;
   const current = days[Math.min(selected, Math.max(0, days.length - 1))];
   if (!current) return <p role="status">日別の比較データがありません。</p>;
+  // 初回タップのclick時点でインデックスが未確定な場合も、後続のポインター通知と詳細を同期する。
+  function selectActiveDay(state: MouseHandlerDataParam) {
+    const index = Number(state.activeTooltipIndex);
+    if (
+      state.activeTooltipIndex != null &&
+      Number.isInteger(index) &&
+      index >= 0 &&
+      index < days.length
+    )
+      setSelected(index);
+  }
+
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
@@ -100,16 +119,9 @@ export function ReservationComparisonChart({
             accessibilityLayer
             data={days}
             margin={{ left: 0, right: 12, top: 12, bottom: 8 }}
-            onClick={(state) => {
-              const index = Number(state.activeTooltipIndex);
-              if (
-                state.activeTooltipIndex != null &&
-                Number.isInteger(index) &&
-                index >= 0 &&
-                index < days.length
-              )
-                setSelected(index);
-            }}
+            onClick={selectActiveDay}
+            onMouseMove={selectActiveDay}
+            onTouchMove={selectActiveDay}
           >
             <defs>
               <pattern

@@ -1,0 +1,109 @@
+/* 配色はshadcn/uiの意味別トークンへ接続する。危険色・RF固有色は上書きしない。 */
+:root {
+  --appearance-main: #254c79;
+  --appearance-chart: #6b829d;
+  --appearance-soft: #e7edf3;
+  --appearance-dark-main: #94bff3;
+  --appearance-dark-chart: #6785aa;
+  --appearance-dark-soft: #22374c;
+  --primary: var(--appearance-main);
+  --primary-foreground: #ffffff;
+  --ring: var(--appearance-main);
+  --chart-1: var(--appearance-main);
+  --chart-2: var(--appearance-chart);
+  --accent: var(--appearance-soft);
+  --accent-foreground: var(--appearance-main);
+  --sidebar: var(--appearance-soft);
+  --sidebar-primary: var(--appearance-main);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--appearance-main);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-ring: var(--appearance-main);
+}
+:root.dark {
+  --primary: var(--appearance-dark-main);
+  --primary-foreground: #16212d;
+  --ring: var(--appearance-dark-main);
+  --chart-1: var(--appearance-dark-main);
+  --chart-2: var(--appearance-dark-chart);
+  --accent: var(--appearance-dark-soft);
+  --accent-foreground: var(--appearance-dark-main);
+  --sidebar: #1c242d;
+  --sidebar-primary: var(--appearance-dark-main);
+  --sidebar-primary-foreground: #16212d;
+  --sidebar-accent: var(--appearance-dark-main);
+  --sidebar-accent-foreground: #16212d;
+  --sidebar-ring: var(--appearance-dark-main);
+}
+
+:root[data-accent="blue"] {
+  --appearance-main: #254c79;
+  --appearance-chart: #6b829d;
+  --appearance-soft: #e7edf3;
+  --appearance-dark-main: #94bff3;
+  --appearance-dark-chart: #6785aa;
+  --appearance-dark-soft: #22374c;
+}
+[data-accent-swatch="blue"] {
+  background-color: #254c79;
+}
+
+:root[data-accent="teal"] {
+  --appearance-main: #00675e;
+  --appearance-chart: #548f88;
+  --appearance-soft: #e3f1ee;
+  --appearance-dark-main: #62d3c4;
+  --appearance-dark-chart: #41988e;
+  --appearance-dark-soft: #163c38;
+}
+[data-accent-swatch="teal"] {
+  background-color: #00675e;
+}
+
+:root[data-accent="green"] {
+  --appearance-main: #35623c;
+  --appearance-chart: #77946a;
+  --appearance-soft: #e9f0e6;
+  --appearance-dark-main: #a0d394;
+  --appearance-dark-chart: #6d9b64;
+  --appearance-dark-soft: #273c24;
+}
+[data-accent-swatch="green"] {
+  background-color: #35623c;
+}
+
+:root[data-accent="violet"] {
+  --appearance-main: #68449a;
+  --appearance-chart: #9b80b8;
+  --appearance-soft: #f0e9f7;
+  --appearance-dark-main: #cbb1f4;
+  --appearance-dark-chart: #947bb9;
+  --appearance-dark-soft: #362847;
+}
+[data-accent-swatch="violet"] {
+  background-color: #68449a;
+}
+
+:root[data-accent="rose"] {
+  --appearance-main: #934267;
+  --appearance-chart: #b77b96;
+  --appearance-soft: #f7e8ef;
+  --appearance-dark-main: #f1a9c8;
+  --appearance-dark-chart: #b87695;
+  --appearance-dark-soft: #472639;
+}
+[data-accent-swatch="rose"] {
+  background-color: #934267;
+}
+
+:root[data-accent="amber"] {
+  --appearance-main: #7a4a14;
+  --appearance-chart: #ad865b;
+  --appearance-soft: #f5ecdf;
+  --appearance-dark-main: #e9bd79;
+  --appearance-dark-chart: #ad8b58;
+  --appearance-dark-soft: #45341e;
+}
+[data-accent-swatch="amber"] {
+  background-color: #7a4a14;
+}
