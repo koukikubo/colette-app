@@ -123,7 +123,7 @@ function NoticeBellSession() {
         {!result.data && !result.error && (
           <p role="status">通知を確認しています。</p>
         )}
-        {result.data && result.data.unread_count === 0 && (
+        {!result.error && result.data && result.data.unread_count === 0 && (
           <p className="text-sm text-muted-foreground">
             未読のお知らせはありません。
           </p>

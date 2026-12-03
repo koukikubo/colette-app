@@ -90,8 +90,10 @@ test("社内お知らせを再送・共有し、本人別の未読とカレン�
     await login(other, "E2E閲覧担当者");
     await other
       .getByRole("button", { name: "お知らせ 未読1件", exact: true })
-      .click();
-    await other.getByRole("menuitem", { name: new RegExp(title) }).click();
+      .press("Enter");
+    await other
+      .getByRole("menuitem", { name: new RegExp(title) })
+      .press("Enter");
     await expect(
       other.getByRole("heading", { name: title, exact: true }),
     ).toBeVisible();
