@@ -29,20 +29,15 @@ afterEach(() => {
 });
 
 describe("表示設定", () => {
-  it("保存値を復元し、キーボードで変更して標準に戻せる", async () => {
+  it("保存値を復元し、配色を変更して標準に戻せる", async () => {
     localStorage.setItem(ACCENT_STORAGE_KEY, "teal");
     const user = userEvent.setup();
     renderSettings();
     const teal = screen.getByRole("radio", { name: "青緑" });
     expect(teal).toBeChecked();
-    await user.click(teal);
-    expect(teal).toHaveFocus();
-    // Radixは次のタスクでフォーカスを移すため、移動完了までキーを保持する。
-    await user.keyboard("{ArrowRight>}");
-    await waitFor(() =>
-      expect(screen.getByRole("radio", { name: "緑" })).toBeChecked(),
-    );
-    await user.keyboard("{/ArrowRight}");
+    // 矢印キーのブラウザ標準動作は実サービスE2Eで確認する。
+    await user.click(screen.getByRole("radio", { name: "緑" }));
+    expect(screen.getByRole("radio", { name: "緑" })).toBeChecked();
     expect(localStorage.getItem(ACCENT_STORAGE_KEY)).toBe("green");
     expect(document.documentElement).toHaveAttribute("data-accent", "green");
     await user.click(screen.getByRole("button", { name: "標準に戻す" }));

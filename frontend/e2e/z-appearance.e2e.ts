@@ -67,7 +67,16 @@ test("配色を選択・復元し、ログアウトでも保持して入力・�
   await page
     .getByLabel("パスワード", { exact: true })
     .fill(process.env.E2E_PASSWORD!);
-  await page.getByRole("button", { name: "ログイン", exact: true }).click();
+  // 追加の受入確認でもログイン制限を緩めず、必要なら待って再試行する。
+  await expect(async () => {
+    const response = page.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname === "/api/v1/staff/login" &&
+        r.request().method() === "POST",
+    );
+    await page.getByRole("button", { name: "ログイン", exact: true }).click();
+    expect((await response).status()).toBe(200);
+  }).toPass({ intervals: [1000, 5000, 10000], timeout: 75000 });
   await expect(page).toHaveURL(/\/dashboard$/);
   await page
     .getByRole("heading", { name: "予約・キャンセルの前年比較" })

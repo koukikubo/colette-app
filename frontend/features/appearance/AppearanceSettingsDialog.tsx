@@ -13,7 +13,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   ACCENT_STORAGE_KEY,
   DEFAULT_ACCENT,
@@ -61,21 +60,23 @@ export function AppearanceSettingsDialog({
             配色を選ぶとすぐに反映され、このブラウザに保存されます。共有端末では担当者を切り替えても同じ配色です。
           </DialogDescription>
         </DialogHeader>
-        <RadioGroup
-          aria-label="アクセントカラー"
-          value={selected}
-          onValueChange={(value) => {
-            if (isAccent(value)) chooseAccent(value);
-          }}
-          className="grid-cols-2 gap-3"
-        >
+        <fieldset className="grid grid-cols-2 gap-3">
+          <legend className="sr-only">アクセントカラー</legend>
           {accentPresets.map(({ id, label }) => (
             <label
               key={id}
               htmlFor={`accent-${id}`}
-              className="flex min-h-14 cursor-pointer items-center gap-2 rounded-lg bg-muted/50 p-3 ring-1 ring-border has-[[data-state=checked]]:ring-2 has-[[data-state=checked]]:ring-primary"
+              className="flex min-h-14 cursor-pointer items-center gap-2 rounded-lg bg-muted/50 p-3 ring-1 ring-border has-[:checked]:ring-2 has-[:checked]:ring-primary"
             >
-              <RadioGroupItem id={`accent-${id}`} value={id} />
+              <input
+                type="radio"
+                name="accent-color"
+                id={`accent-${id}`}
+                value={id}
+                checked={selected === id}
+                onChange={() => chooseAccent(id)}
+                className="size-4 shrink-0 accent-primary"
+              />
               <span
                 data-accent-swatch={id}
                 aria-hidden="true"
@@ -90,7 +91,7 @@ export function AppearanceSettingsDialog({
               )}
             </label>
           ))}
-        </RadioGroup>
+        </fieldset>
         <p className="text-sm text-muted-foreground">
           RFランクの設定色や、キャンセル・警告を表す色は変わりません。
         </p>
