@@ -107,7 +107,10 @@ test("配色を選択・復元し、ログアウトでも保持して入力・�
   await page.locator("html").evaluate((el) => el.classList.remove("dark"));
   await page.getByRole("radio", { name: "紫", exact: true }).check();
   await expect(page.locator("html")).toHaveAttribute("data-accent", "violet");
-  await page.screenshot({ path: "test-results/appearance-desktop.png" });
+  await page.screenshot({
+    path: "test-results/appearance-desktop.png",
+    animations: "disabled",
+  });
   await page.getByRole("button", { name: "閉じる", exact: true }).click();
   await expect(page.getByRole("button", { name: /E2E管理者/ })).toBeFocused();
   expect(
@@ -162,6 +165,7 @@ test("配色を選択・復元し、ログアウトでも保持して入力・�
     await expect(dateSelect).toHaveValue("0");
     await touchPage.screenshot({
       path: "test-results/appearance-touch-chart.png",
+      animations: "disabled",
     });
   } finally {
     await touchContext.close();
@@ -190,7 +194,10 @@ test("配色を選択・復元し、ログアウトでも保持して入力・�
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
-  await page.screenshot({ path: "test-results/appearance-mobile.png" });
+  await page.screenshot({
+    path: "test-results/appearance-mobile.png",
+    animations: "disabled",
+  });
   await page.getByRole("button", { name: "標準に戻す" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-accent", "blue");
   await page.keyboard.press("Escape");
