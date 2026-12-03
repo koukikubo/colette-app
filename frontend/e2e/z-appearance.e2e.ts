@@ -197,7 +197,7 @@ test("配色を選択・復元し、ログアウトでも保持して入力・�
   await expect(input).toHaveValue("未保存の検索入力");
   // モバイルでも、サイドメニューから同じ表示設定を開ける。
   await page
-    .getByRole("button", { name: "Toggle Sidebar", exact: true })
+    .getByRole("button", { name: "メニューを開閉", exact: true })
     .click();
   await openSettings(page);
   await expect(
