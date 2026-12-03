@@ -121,6 +121,42 @@ test("配色を選択・復元し、ログアウトでも保持して入力・�
     await (await page.request.get("/api/v1/dashboard_analytics")).json(),
   ).toEqual(dataBefore);
 
+  // 実タッチ入力で日別グラフの選択を検証する。幅変更だけのモバイル確認とは分ける。
+  const touchContext = await context.browser()!.newContext({
+    baseURL: process.env.E2E_BASE_URL,
+    storageState: await context.storageState(),
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    locale: "ja-JP",
+    timezoneId: "Asia/Tokyo",
+  });
+  try {
+    const touchPage = await touchContext.newPage();
+    await touchPage.goto("/dashboard");
+    const dateSelect = touchPage.getByRole("combobox", {
+      name: "詳細を見る日付",
+    });
+    const lastIndex = (await dateSelect.locator("option").count()) - 1;
+    await dateSelect.selectOption(String(lastIndex));
+    const firstDay = touchPage.getByText("1日", { exact: true });
+    await firstDay.scrollIntoViewIfNeeded();
+    const tick = await firstDay.boundingBox();
+    const plot = await touchPage.getByRole("application").first().boundingBox();
+    expect(tick).not.toBeNull();
+    expect(plot).not.toBeNull();
+    await touchPage.touchscreen.tap(
+      tick!.x + tick!.width / 2,
+      plot!.y + plot!.height / 2,
+    );
+    await expect(dateSelect).toHaveValue("0");
+    await touchPage.screenshot({
+      path: "test-results/appearance-touch-chart.png",
+    });
+  } finally {
+    await touchContext.close();
+  }
+
   // 同じブラウザの別タブに反映。別端末向けのアカウント設定にはしない。
   const other = await context.newPage();
   await other.goto("/customers");
