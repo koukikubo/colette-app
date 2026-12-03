@@ -70,7 +70,8 @@ export function useNoticeDraftGuard(dirty: boolean, pending: boolean) {
       if (!allow.current()) {
         event.preventDefault();
         event.stopImmediatePropagation();
-      } else if (state.current.dirty) leaving.current = true;
+      }
+      // 確認後に別ハンドラが遷移を中止する場合があるため、リンクでは保護を解除しない。
     };
     const pop = () => {
       if (!guarded.current || leaving.current) return;

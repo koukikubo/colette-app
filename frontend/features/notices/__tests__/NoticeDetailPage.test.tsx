@@ -85,7 +85,14 @@ it("同じ詳細のリマインドを開くたびに新しい閲覧時刻を取�
 });
 it("編集中や保存応答喪失中の通知移動を止め、入力と再送キーを保持する", async () => {
   const user = userEvent.setup();
-  render(<NoticeDetailPage id={1} />);
+  render(
+    <>
+      <a href="/other" onClick={(event) => event.preventDefault()}>
+        移動を中止するリンク
+      </a>
+      <NoticeDetailPage id={1} />
+    </>,
+  );
   await user.click(await screen.findByRole("button", { name: "内容を編集" }));
   await user.clear(screen.getByLabelText("件名（必須）"));
   await user.type(screen.getByLabelText("件名（必須）"), "未保存の入力");
@@ -96,6 +103,11 @@ it("編集中や保存応答喪失中の通知移動を止め、入力と再送�
   await user.click(screen.getByRole("link", { name: "お知らせ一覧へ" }));
   expect(confirm).toHaveBeenCalledWith("未保存の入力を破棄して移動しますか？");
   expect(screen.getByLabelText("件名（必須）")).toHaveValue("未保存の入力");
+  confirm.mockReturnValueOnce(true);
+  await user.click(screen.getByRole("link", { name: "移動を中止するリンク" }));
+  confirm.mockClear();
+  await user.click(screen.getByRole("link", { name: "お知らせ一覧へ" }));
+  expect(confirm).toHaveBeenCalled();
   confirm.mockClear();
   mocks.save.mockRejectedValueOnce(new Error("応答喪失"));
   await user.click(screen.getByRole("button", { name: "保存する" }));
