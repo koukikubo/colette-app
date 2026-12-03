@@ -54,6 +54,11 @@ test("社内お知らせを再送・共有し、本人別の未読とカレン�
     page.getByRole("alert").filter({ hasText: "保存結果を確認できません" }),
   ).toContainText("保存結果を確認できません");
   await expect(page.getByLabel("件名（必須）")).toBeDisabled();
+  await page.getByRole("link", { name: "お知らせ", exact: true }).click();
+  await expect(page).toHaveURL(/\/notices\/new$/);
+  await expect(
+    page.getByText(/保存結果を確認できるまで移動できません/),
+  ).toBeVisible();
   await page
     .getByRole("button", { name: "同じ内容で再試行", exact: true })
     .click();

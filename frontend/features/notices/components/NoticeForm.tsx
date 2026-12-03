@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiClientError } from "@/lib/api/api-client";
 import { fetchNotice, notifyNoticesChanged, saveNotice } from "../api";
+import { useNoticeDraftGuard } from "../useNoticeDraftGuard";
 import { noticeTime, reminderInput } from "../display";
 import type { NoticeDetail, NoticeInput } from "../types";
 // 不確定な保存は入力とキーを固定し、同じ要求で確認する。保存成功後の別取得失敗で再登録させない。
@@ -32,6 +33,12 @@ export function NoticeForm({
   const [conflict, setConflict] = useState(false);
   const [latest, setLatest] = useState<NoticeDetail | null>(null);
   const request = useRef<{ key: string; input: NoticeInput } | null>(null);
+  const dirty =
+    title !== (initial?.title ?? "") ||
+    body !== (initial?.body ?? "") ||
+    eventOn !== (initial?.event_on ?? eventDate) ||
+    remindAt !== reminderInput(initial?.remind_at ?? null);
+  const guard = useNoticeDraftGuard(dirty, busy || uncertain);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || conflict) return;
@@ -59,6 +66,7 @@ export function NoticeForm({
       request.current = null;
       setUncertain(false);
       notifyNoticesChanged();
+      guard.release();
       onSaved(response.data.notice);
     } catch (failure) {
       if (
@@ -152,6 +160,7 @@ export function NoticeForm({
           </div>
         </div>
       </fieldset>
+      {guard.message && <p role="status">{guard.message}</p>}
       {error && (
         <p
           role="alert"
@@ -219,7 +228,9 @@ export function NoticeForm({
           variant="outline"
           type="button"
           disabled={busy || uncertain}
-          onClick={onCancel}
+          onClick={() => {
+            if (guard.allowDiscard()) onCancel();
+          }}
         >
           戻る
         </Button>

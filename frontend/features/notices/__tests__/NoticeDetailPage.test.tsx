@@ -92,10 +92,21 @@ it("編集中や保存応答喪失中の通知移動を止め、入力と再送�
   expect(open()).toBe(false);
   expect(screen.getByLabelText("件名（必須）")).toHaveValue("未保存の入力");
   expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  await user.click(screen.getByRole("link", { name: "お知らせ一覧へ" }));
+  expect(confirm).toHaveBeenCalledWith("未保存の入力を破棄して移動しますか？");
+  expect(screen.getByLabelText("件名（必須）")).toHaveValue("未保存の入力");
+  confirm.mockClear();
   mocks.save.mockRejectedValueOnce(new Error("応答喪失"));
   await user.click(screen.getByRole("button", { name: "保存する" }));
   await screen.findByRole("alert");
   expect(open()).toBe(false);
+  await user.click(screen.getByRole("link", { name: "お知らせ一覧へ" }));
+  expect(confirm).not.toHaveBeenCalled();
+  expect(
+    screen.getByText(/保存結果を確認できるまで移動できません/),
+  ).toBeVisible();
+  confirm.mockRestore();
   expect(screen.getByLabelText("件名（必須）")).toBeDisabled();
   expect(screen.getByLabelText("件名（必須）")).toHaveValue("未保存の入力");
   mocks.save.mockResolvedValueOnce({ data: { notice } });
