@@ -33,14 +33,12 @@ describe("表示設定", () => {
     localStorage.setItem(ACCENT_STORAGE_KEY, "teal");
     const user = userEvent.setup();
     renderSettings();
-    const teal = screen.getByRole("radio", { name: "青緑", exact: true });
+    const teal = screen.getByRole("radio", { name: "青緑" });
     expect(teal).toBeChecked();
     teal.focus();
     await user.keyboard("{ArrowRight}");
     await waitFor(() =>
-      expect(
-        screen.getByRole("radio", { name: "緑", exact: true }),
-      ).toBeChecked(),
+      expect(screen.getByRole("radio", { name: "緑" })).toBeChecked(),
     );
     expect(localStorage.getItem(ACCENT_STORAGE_KEY)).toBe("green");
     expect(document.documentElement).toHaveAttribute("data-accent", "green");
