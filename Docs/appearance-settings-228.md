@@ -15,3 +15,5 @@
 - https://nextjs.org/docs/app/getting-started/server-and-client-components#context-providers
 
 本番デプロイ・既存OSイメージ脆弱性対応は別作業とし、検査の判定基準は変更しない。
+
+実タッチで日別グラフのTooltipのみが更新され、日付選択と詳細が残る不一致を再現。クリックだけでなくポインター/タッチ移動時の確定インデックスも共通処理へ渡し、表示する日付を一致させる。実タッチE2Eで月末から1日への切替を回帰検証する。
