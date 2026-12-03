@@ -9,7 +9,8 @@ module Notices
       time = connection.quote(now)
       # 一意制約で本人の既読は1行だけ。GETは書き込まず、日時に達した未確認リマインドを判定する。
       unread = "(notices.canceled_at IS NULL AND (nr.id IS NULL OR nr.read_version < notices.lock_version OR (notices.remind_at <= #{time} AND nr.read_at < notices.remind_at)))"
-      records = Notice.joins("LEFT JOIN notice_reads nr ON nr.notice_id = notices.id AND nr.staff_id = #{Integer(staff.id)}")
+      join = Notice.sanitize_sql_array([ "LEFT JOIN notice_reads nr ON nr.notice_id = notices.id AND nr.staff_id = ?", staff.id ])
+      records = Notice.joins(join)
         .select("notices.*, nr.read_version AS seen_version, nr.read_at AS seen_at, #{unread} AS unread_for_staff, #{time}::timestamptz AS observed_at")
         .includes(created_by_staff: :staff_master, updated_by_staff: :staff_master)
       records = state == "canceled" ? records.where.not(canceled_at: nil) : records.active
