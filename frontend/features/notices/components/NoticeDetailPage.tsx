@@ -88,6 +88,7 @@ function History({ id }: { id: number }) {
 export function NoticeDetailPage({ id }: { id: number }) {
   const params = useSearchParams();
   const [saved, setSaved] = useState(false);
+  const [openBlocked, setOpenBlocked] = useState(false);
   const [reload, setReload] = useState(0),
     [edit, setEdit] = useState(false),
     [history, setHistory] = useState(false);
@@ -106,10 +107,20 @@ export function NoticeDetailPage({ id }: { id: number }) {
     data,
     loading,
     error: fetchError,
-  } = useApiRead<{ notice: NoticeDetail }>(
-    `/api/v1/notices/${id}?notification=${encodeURIComponent(params.get("notification") ?? "")}`,
-    reload,
-  );
+  } = useApiRead<{ notice: NoticeDetail }>(`/api/v1/notices/${id}`, reload);
+  // 通知のクリックは同じURLでも再取得する。編集中・保存結果不明の状態は破棄しない。
+  useEffect(() => {
+    const open = (event: Event) => {
+      if (edit || busy || uncertain) {
+        event.preventDefault();
+        setOpenBlocked(true);
+        return;
+      }
+      if ((event as CustomEvent<number>).detail === id) setReload((v) => v + 1);
+    };
+    window.addEventListener("colette:notice-open", open);
+    return () => window.removeEventListener("colette:notice-open", open);
+  }, [id, edit, busy, uncertain]);
   const token = data?.notice.read_token;
   // 詳細に返された版だけ既読にする。古い応答を中止し、新版や後の通知を消さない。
   useEffect(() => {
@@ -200,6 +211,11 @@ export function NoticeDetailPage({ id }: { id: number }) {
       </div>
       {(saved || params.has("saved")) && (
         <p role="status">お知らせを保存しました。</p>
+      )}
+      {openBlocked && (
+        <p role="status">
+          入力と保存状態を保持しています。保存結果の確認、または編集を終了してから通知を開いてください。
+        </p>
       )}
       {edit ? (
         <PermissionGate resource="notices">

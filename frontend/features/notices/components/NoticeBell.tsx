@@ -134,7 +134,17 @@ function NoticeBellSession() {
               <DropdownMenuItem asChild>
                 <Link
                   className="block rounded-lg bg-muted/50 p-3 text-sm hover:bg-accent focus-visible:outline"
-                  href={`/notices/${notice.id}?notification=${encodeURIComponent(`${notice.lock_version}:${notice.remind_at ?? ""}`)}`}
+                  href={`/notices/${notice.id}`}
+                  onClick={(event) => {
+                    // 同じ詳細もクリックごとに再取得。編集中の画面は移動を拒否して入力を守る。
+                    const allowed = window.dispatchEvent(
+                      new CustomEvent("colette:notice-open", {
+                        detail: notice.id,
+                        cancelable: true,
+                      }),
+                    );
+                    if (!allowed) event.preventDefault();
+                  }}
                 >
                   <span className="block text-xs text-primary">
                     {notice.notification_reason

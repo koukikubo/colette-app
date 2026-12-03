@@ -331,6 +331,7 @@ for (const required of [
   "rf",
   "dashboard",
   "help",
+  "notice",
 ]) {
   if (!domains.has(required))
     throw new Error(`Missing Rails contract domain: ${required}`);

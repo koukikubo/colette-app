@@ -1,0 +1,104 @@
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, it, vi } from "vitest";
+import { NoticeDetailPage } from "../components/NoticeDetailPage";
+const mocks = vi.hoisted(() => ({
+  fetch: vi.fn(),
+  read: vi.fn(),
+  save: vi.fn(),
+}));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/features/staff-auth/components/session/PermissionGate", () => ({
+  PermissionGate: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@/lib/api/api-client", async (original) => ({
+  ...(await original<typeof import("@/lib/api/api-client")>()),
+  apiFetch: mocks.fetch,
+}));
+vi.mock("../api", () => ({
+  readNotice: mocks.read,
+  saveNotice: mocks.save,
+  changeNotice: vi.fn(),
+  fetchNotice: vi.fn(),
+  notifyNoticesChanged: vi.fn(),
+}));
+const notice = {
+  id: 1,
+  title: "本日の連絡",
+  body: "連絡本文",
+  preview: "連絡本文",
+  event_on: null,
+  remind_at: null,
+  canceled_at: null,
+  created_at: "2026-12-03T10:00:00+09:00",
+  updated_at: "2026-12-03T10:00:00+09:00",
+  author_name: "担当者",
+  updated_by_name: "担当者",
+  lock_version: 0,
+  unread: true,
+  notification_reason: "new",
+  read_token: "token-1",
+};
+function open() {
+  const event = new CustomEvent("colette:notice-open", {
+    detail: 1,
+    cancelable: true,
+  });
+  let allowed = true;
+  act(() => {
+    allowed = window.dispatchEvent(event);
+  });
+  return allowed;
+}
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.fetch.mockResolvedValue({ data: { notice } });
+  mocks.read.mockResolvedValue({ data: { recorded: true } });
+});
+it("同じ詳細のリマインドを開くたびに新しい閲覧時刻を取得する", async () => {
+  render(<NoticeDetailPage id={1} />);
+  await screen.findByRole("heading", { name: "本日の連絡" });
+  mocks.fetch.mockResolvedValue({
+    data: { notice: { ...notice, read_token: "token-2" } },
+  });
+  expect(open()).toBe(true);
+  await waitFor(() =>
+    expect(mocks.read).toHaveBeenCalledWith(
+      1,
+      "token-2",
+      expect.any(AbortSignal),
+    ),
+  );
+  mocks.fetch.mockResolvedValue({
+    data: { notice: { ...notice, read_token: "token-3" } },
+  });
+  expect(open()).toBe(true);
+  await waitFor(() =>
+    expect(mocks.read).toHaveBeenCalledWith(
+      1,
+      "token-3",
+      expect.any(AbortSignal),
+    ),
+  );
+});
+it("編集中や保存応答喪失中の通知移動を止め、入力と再送キーを保持する", async () => {
+  const user = userEvent.setup();
+  render(<NoticeDetailPage id={1} />);
+  await user.click(await screen.findByRole("button", { name: "内容を編集" }));
+  await user.clear(screen.getByLabelText("件名（必須）"));
+  await user.type(screen.getByLabelText("件名（必須）"), "未保存の入力");
+  expect(open()).toBe(false);
+  expect(screen.getByLabelText("件名（必須）")).toHaveValue("未保存の入力");
+  expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  mocks.save.mockRejectedValueOnce(new Error("応答喪失"));
+  await user.click(screen.getByRole("button", { name: "保存する" }));
+  await screen.findByRole("alert");
+  expect(open()).toBe(false);
+  expect(screen.getByLabelText("件名（必須）")).toBeDisabled();
+  expect(screen.getByLabelText("件名（必須）")).toHaveValue("未保存の入力");
+  mocks.save.mockResolvedValueOnce({ data: { notice } });
+  await user.click(screen.getByRole("button", { name: "同じ内容で再試行" }));
+  expect(mocks.save.mock.calls[1]).toEqual(mocks.save.mock.calls[0]);
+});
