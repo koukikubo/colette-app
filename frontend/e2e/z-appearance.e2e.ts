@@ -217,7 +217,8 @@ test("配色を選択・復元し、ログアウトでも保持して入力・�
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /E2E管理者/ }).click();
   await page.getByRole("button", { name: "ログアウト", exact: true }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  // 元画面のreturn_toを保持する既存認証仕様も許容する。
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/login");
   await expect(page.locator("html")).toHaveAttribute("data-accent", "teal");
   expect(hydrationErrors).toEqual([]);
 });
