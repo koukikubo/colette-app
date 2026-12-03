@@ -1,10 +1,11 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
   auditAdvisories,
   checkAudit,
   isWithdrawn,
-} from "./check-npm-audit.mjs";
+} from "./check-package-audit.mjs";
 const url = "https://github.com/advisories/GHSA-fc5q-39xc-vjpf";
 const report = () => ({
   auditReportVersion: 2,
@@ -133,4 +134,51 @@ test("撤回済みHIGHと有効なLOWの混在ではmoderate基準を維持す�
     url: "https://github.com/advisories/GHSA-low-low-low",
   });
   assert.deepEqual(await checkAudit(data, async (value) => value === url), []);
+});
+
+// pnpm 12.25.1が実際に返した、未修正版minimatchの監査結果を再検証する。
+const pnpmReport = () =>
+  JSON.parse(
+    readFileSync(
+      new URL("./fixtures/pnpm-audit-vulnerable.json", import.meta.url),
+      "utf8",
+    ),
+  );
+test("pnpmの実レポートからHIGHとMODERATEの両告知を検出する", async () => {
+  const active = await checkAudit(pnpmReport(), async () => false);
+  assert.deepEqual(active.map((a) => a.severity).sort(), ["high", "moderate"]);
+});
+test("pnpmの告知欠落・件数不一致・欠けた依存経路・未知の深刻度を拒否する", () => {
+  for (const mutate of [
+    (r) => {
+      r.advisories = {};
+    },
+    (r) => {
+      r.metadata.vulnerabilities.high = 0;
+    },
+    (r) => {
+      Object.values(r.advisories)[0].findings = [];
+    },
+    (r) => {
+      Object.values(r.advisories)[0].severity = "unknown";
+    },
+    (r) => {
+      Object.values(r.advisories)[0].url =
+        "https://github.com/advisories/GHSA-other";
+    },
+    (r) => {
+      r.error = { message: "registry unavailable" };
+    },
+  ]) {
+    const r = pnpmReport();
+    mutate(r);
+    assert.throws(() => auditAdvisories(r));
+  }
+});
+test("pnpmの検出0件は明細と集計の両方が0のときだけ成功する", () => {
+  const r = pnpmReport();
+  r.advisories = {};
+  for (const level of Object.keys(r.metadata.vulnerabilities))
+    r.metadata.vulnerabilities[level] = 0;
+  assert.deepEqual(auditAdvisories(r), []);
 });

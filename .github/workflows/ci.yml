@@ -162,32 +162,32 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22.23.4
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
 
-      # 開発コンテナと同じnpmで、依存インストールと各チェックを実行する。
-      - name: Set up npm
-        run: npm install --global npm@12.2.2
+      # Dockerと同じ、公開SHA-256検証付きの固定pnpmを使う。
+      - name: Set up pnpm
+        run: |
+          sh scripts/install-pnpm.sh "$RUNNER_TEMP/colette-pnpm"
+          echo "$RUNNER_TEMP/colette-pnpm" >> "$GITHUB_PATH"
 
       - name: Install frontend dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
-      - name: Verify npm audit policy
-        run: node --test ../scripts/check-npm-audit.test.mjs
+      - name: Verify package audit policy
+        run: node --test ../scripts/check-package-audit.test.mjs ../scripts/install-pnpm.test.mjs
 
       - name: Audit frontend dependencies
         env:
-          NPM_AUDIT_REPORT: ${{ runner.temp }}/npm-audit-report.json
+          PACKAGE_AUDIT_REPORT: ${{ runner.temp }}/package-audit-report.json
           GITHUB_TOKEN: ${{ github.token }}
-        run: node ../scripts/check-npm-audit.mjs
+        run: node ../scripts/check-package-audit.mjs
 
-      # 撤回済みを区別しても、npmの元の検出内容は失敗時を含めて追跡できるよう残す。
-      - name: Upload full npm audit report
+      # 撤回済みを区別しても、監査の元の検出内容は失敗時を含めて追跡できるよう残す。
+      - name: Upload full pnpm audit report
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: npm-audit-report
-          path: ${{ runner.temp }}/npm-audit-report.json
+          name: package-audit-report
+          path: ${{ runner.temp }}/package-audit-report.json
           if-no-files-found: warn
           retention-days: 30
 
@@ -201,16 +201,16 @@ jobs:
         run: node ../scripts/generate-api-contracts.mjs
 
       - name: Check TypeScript types and Rails contracts
-        run: npm run typecheck
+        run: pnpm run typecheck
 
       - name: Lint frontend code
-        run: npm run lint
+        run: pnpm run lint
 
       - name: Run frontend tests
-        run: npm run test:run
+        run: pnpm run test:run
 
       - name: Build frontend
-        run: npm run build
+        run: pnpm run build
 
   format:
     runs-on: ubuntu-latest
@@ -223,14 +223,17 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22.23.4
-          cache: npm
-          cache-dependency-path: package-lock.json
+
+      - name: Set up pnpm
+        run: |
+          sh frontend/scripts/install-pnpm.sh "$RUNNER_TEMP/colette-pnpm"
+          echo "$RUNNER_TEMP/colette-pnpm" >> "$GITHUB_PATH"
 
       - name: Install formatting dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Audit formatting dependencies
-        run: npm audit --audit-level=moderate
+        run: pnpm audit --audit-level=moderate
 
       - name: Check code formatting
-        run: npm run format:check
+        run: pnpm run format:check

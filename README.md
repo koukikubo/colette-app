@@ -261,6 +261,8 @@ docker compose down
 
 ## テスト
 
+固定pnpmの導入とlockfileの使い方は[開発環境](Docs/development-environment.md#pnpmの導入)を参照してください。
+
 ### テスト方針
 
 フロントエンドではVitestとReact Testing Libraryを使用し、実装内部ではなく、利用者が確認できる表示と操作を中心に検証します。
@@ -278,21 +280,21 @@ docker compose down
 全件実行：
 
 ```bash
-docker compose exec frontend npm run test:run
+docker compose exec frontend pnpm run test:run
 ```
 
 特定ファイルだけを実行：
 
 ```bash
 docker compose exec frontend \
-  npx vitest run features/customers/__tests__/CustomerListPageClient.test.tsx \
+  pnpm exec vitest run features/customers/__tests__/CustomerListPageClient.test.tsx \
   --reporter=verbose
 ```
 
 ウォッチモード：
 
 ```bash
-docker compose exec frontend npm test
+docker compose exec frontend pnpm test
 ```
 
 ### バックエンドテスト
@@ -304,16 +306,16 @@ docker compose exec backend bundle exec rspec
 ### その他の品質チェック
 
 ```bash
-docker compose exec frontend npm run typecheck
-docker compose exec frontend npm run lint
-docker compose exec frontend npm run build
+docker compose exec frontend pnpm run typecheck
+docker compose exec frontend pnpm run lint
+docker compose exec frontend pnpm run build
 ```
 
 リポジトリ全体のフォーマット確認：
 
 ```bash
-npm ci
-npm run format:check
+pnpm install --frozen-lockfile
+pnpm run format:check
 ```
 
 ## CI

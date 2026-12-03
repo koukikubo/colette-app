@@ -1,0 +1,57 @@
+{
+  "advisories": {
+    "1251016": {
+      "findings": [
+        {
+          "version": "11.0.1",
+          "paths": [".>minimatch"],
+          "dev": false,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251016,
+      "title": "minimatch: Quadratic compile time for long wildcard patterns (regression in 11.0.0 `mergeRows`)",
+      "module_name": "minimatch",
+      "vulnerable_versions": ">=11.0.0 <=11.0.6",
+      "patched_versions": ">=11.0.7",
+      "severity": "high",
+      "cwe": "CWE-407",
+      "github_advisory_id": "GHSA-cf2h-pxjq-68xw",
+      "url": "https://github.com/advisories/GHSA-cf2h-pxjq-68xw"
+    },
+    "1251034": {
+      "findings": [
+        {
+          "version": "11.0.1",
+          "paths": [".>minimatch"],
+          "dev": false,
+          "optional": false,
+          "bundled": false
+        }
+      ],
+      "id": 1251034,
+      "title": "minimatch: minimatch.escape() output matches more or less than the literal input",
+      "module_name": "minimatch",
+      "vulnerable_versions": ">=7.4.0 <=11.0.7",
+      "patched_versions": ">=11.0.8",
+      "severity": "moderate",
+      "cwe": "CWE-116",
+      "github_advisory_id": "GHSA-c859-jr93-m5j4",
+      "url": "https://github.com/advisories/GHSA-c859-jr93-m5j4"
+    }
+  },
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 1,
+      "high": 1,
+      "critical": 0
+    },
+    "dependencies": 4,
+    "devDependencies": 0,
+    "optionalDependencies": 0,
+    "totalDependencies": 4
+  }
+}

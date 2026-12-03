@@ -2,15 +2,67 @@ import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-// npmの推移依存をたどり、moderate以上の判定の根拠となった告知を集める。
+// pnpmの実レポートを検証し、告知の欠落や監査障害を安全と扱わない。
+// 旧npm形式も保存済みレポートの再検証に対応する。
 // 依存グラフや結果が欠けている場合は、安全と推定せず検査を停止する。
 export function auditAdvisories(report) {
+  if (report?.advisories) {
+    const levels = ["info", "low", "moderate", "high", "critical"];
+    const counts = report.metadata?.vulnerabilities;
+    if (
+      report.error ||
+      Array.isArray(report.advisories) ||
+      typeof report.advisories !== "object" ||
+      !counts ||
+      !Number.isInteger(report.metadata?.totalDependencies) ||
+      report.metadata.totalDependencies < 0 ||
+      !levels.every(
+        (level) => Number.isInteger(counts[level]) && counts[level] >= 0,
+      )
+    ) {
+      throw new Error("pnpm監査の正常な結果を取得できませんでした");
+    }
+    const advisories = Object.entries(report.advisories).map(([id, item]) => {
+      if (
+        !item ||
+        String(item.id) !== id ||
+        !levels.includes(item.severity) ||
+        !item.title ||
+        !item.module_name ||
+        !/^GHSA-[a-z0-9-]+$/.test(item.github_advisory_id ?? "") ||
+        item.url !==
+          `https://github.com/advisories/${item.github_advisory_id}` ||
+        !Array.isArray(item.findings) ||
+        !item.findings.length ||
+        !item.findings.every(
+          (f) =>
+            f.version &&
+            Array.isArray(f.paths) &&
+            f.paths.length &&
+            f.paths.every((p) => typeof p === "string" && p.length),
+        )
+      ) {
+        throw new Error("pnpm監査の告知情報が不完全です");
+      }
+      return item;
+    });
+    if (
+      !levels.every(
+        (level) =>
+          advisories.filter((a) => a.severity === level).length ===
+          counts[level],
+      )
+    ) {
+      throw new Error("pnpm監査の検出総数と明細が一致しません");
+    }
+    return advisories;
+  }
   if (
     report.error ||
     report.auditReportVersion !== 2 ||
     !report.vulnerabilities
   ) {
-    throw new Error("npm監査の正常な結果を取得できませんでした");
+    throw new Error("パッケージ監査の正常な結果を取得できませんでした");
   }
   const total = report.metadata?.vulnerabilities?.total;
   if (
@@ -56,7 +108,7 @@ export function auditAdvisories(report) {
   return [...advisories.values()];
 }
 
-// npm側への撤回情報の反映が遅れる場合だけ、公式GitHub告知で撤回を照合する。
+// レジストリ側への撤回情報の反映が遅れる場合だけ、公式GitHub告知で撤回を照合する。
 // 個別CVEの無条件除外や期限なしの許可リストは設けない。
 export async function isWithdrawn(url, request = fetch) {
   const match = /^https:\/\/github\.com\/advisories\/(GHSA-[a-z0-9-]+)$/.exec(
@@ -92,7 +144,7 @@ export async function checkAudit(report, withdrawn = isWithdrawn) {
   const advisories = auditAdvisories(report);
   const active = [];
   for (const advisory of advisories) {
-    // npmのJSONはaudit-level未満も含むため、個別告知にも従来の閾値を適用する。
+    // pnpmのJSONはaudit-level未満も含むため、個別告知にも従来の閾値を適用する。
     if (["info", "low"].includes(advisory.severity)) continue;
     if (!["moderate", "high", "critical"].includes(advisory.severity)) {
       throw new Error("告知の深刻度が不明です");
@@ -110,7 +162,7 @@ if (
 ) {
   try {
     const result = spawnSync(
-      "npm",
+      "pnpm",
       ["audit", "--json", "--audit-level=moderate"],
       {
         encoding: "utf8",
@@ -118,13 +170,15 @@ if (
         maxBuffer: 10 * 1024 * 1024,
       },
     );
-    if (process.env.NPM_AUDIT_REPORT)
-      writeFileSync(process.env.NPM_AUDIT_REPORT, result.stdout ?? "");
+    if (process.env.PACKAGE_AUDIT_REPORT)
+      writeFileSync(process.env.PACKAGE_AUDIT_REPORT, result.stdout ?? "");
     if (result.error || ![0, 1].includes(result.status))
-      throw new Error("npm監査の実行に失敗しました");
+      throw new Error("パッケージ監査の実行に失敗しました");
     const report = JSON.parse(result.stdout);
     const active = await checkAudit(report);
-    console.log(`npm監査: 撤回されていない要対応告知 ${active.length}件`);
+    console.log(
+      `パッケージ監査: 撤回されていない要対応告知 ${active.length}件`,
+    );
     for (const item of active)
       console.error(`${item.severity}: ${item.title} ${item.url}`);
     process.exitCode = active.length ? 1 : 0;
