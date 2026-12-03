@@ -1,7 +1,7 @@
 services:
   frontend:
-    # npm更新済みイメージを使う。Runtime securityもこの名前を取得して検査する。
-    image: colette-frontend-dev:node22.23.4-npm12.2.2
+    # 脆弱性対応済みpnpmイメージを使う。Runtime securityもこの名前を取得して検査する。
+    image: colette-frontend-dev:node22.23.4-pnpm12.25.1
     build:
       context: ./frontend
       dockerfile: Dockerfile.dev
@@ -9,14 +9,17 @@ services:
     init: true
     tty: true
     working_dir: /frontend
+    environment:
+      RAILS_API_URL: http://backend:3000
 
     volumes:
       - ./frontend:/frontend
-      - frontend_node_modules:/frontend/node_modules
+      - frontend_pnpm_node_modules:/frontend/node_modules
+      - frontend_pnpm_store:/pnpm/store
     ports:
       - "3010:3000"
-    command: sh -c "npm install --no-audit --no-fund &&
-      exec npm run dev -- --hostname 0.0.0.0"
+    command: sh -c "pnpm install --frozen-lockfile --store-dir /pnpm/store &&
+      exec pnpm run dev --hostname 0.0.0.0"
 
   backend:
     image: colette-backend-dev:ruby3.4.13
@@ -71,5 +74,8 @@ services:
 
 volumes:
   postgres_data:
+  # 旧npm用volumeは復旧用に削除せず残す。
   frontend_node_modules:
+  frontend_pnpm_node_modules:
+  frontend_pnpm_store:
   backend_bundle:

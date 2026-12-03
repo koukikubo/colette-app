@@ -41,15 +41,15 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22.23.4
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Use project npm
-        run: npm install --global npm@12.2.2
+      - name: Use project pnpm
+        run: |
+          sh frontend/scripts/install-pnpm.sh "$RUNNER_TEMP/colette-pnpm"
+          echo "$RUNNER_TEMP/colette-pnpm" >> "$GITHUB_PATH"
       - name: Install frontend and Chromium
         working-directory: frontend
         run: |
-          npm ci
-          npx playwright install --with-deps chromium
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
       # GitHub Actionsの専用service DBのみを明示して準備する。
       - name: Prepare isolated E2E database
         working-directory: backend
@@ -60,7 +60,7 @@ jobs:
       - name: Build Next frontend
         working-directory: frontend
         run: |
-          npm run build
+          pnpm run build
           # workspace rootの違いでserver.jsがfrontend/配下になる場合も、生成物から特定する。
           mapfile -t entries < <(find .next/standalone -type f -name server.js -not -path '*/node_modules/*')
           test "${#entries[@]}" -eq 1
@@ -87,14 +87,14 @@ jobs:
       - name: Verify reservation routes in development mode
         working-directory: frontend
         run: |
-          npm run dev -- --hostname 127.0.0.1 --port 4102 > /tmp/colette-e2e-next-dev.log 2>&1 &
+          pnpm run dev --hostname 127.0.0.1 --port 4102 > /tmp/colette-e2e-next-dev.log 2>&1 &
           dev_pid=$!
           trap 'kill "$dev_pid" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:4102/login > /dev/null; then break; fi
             sleep 1
           done
-          E2E_BASE_URL=http://127.0.0.1:4102 npm run test:e2e -- --grep '予約ルーティング' --output=test-results-dev
+          E2E_BASE_URL=http://127.0.0.1:4102 pnpm run test:e2e --grep '予約ルーティング' --output=test-results-dev
       - name: Verify real daily scheduler and worker
         working-directory: backend
         run: bundle exec rails runner test/e2e/daily_queue_flow.rb

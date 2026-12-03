@@ -9,7 +9,7 @@
 
 認証・DB・業務機能・監査の合格基準は変更しない。検証結果はPR #257に記録する。
 
-## 未解決: npm同梱tar
+## npm同梱tarへの後続対応（pnpm移行）
 
 開発用フロントイメージのRuntime security（run 46999547893、artifact 15668143444）で、`/usr/local/lib/node_modules/npm/node_modules/tar/package.json`の7.5.22に修正版ありのHIGHが17件検出された。アプリのlockfile内の依存とは別であり、`npm audit`だけではこの指摘の解消確認にならない。
 
@@ -17,7 +17,11 @@
 
 tar 8系はNode.jsストリーム・callback・syncオプション等を変更している。npmが使うpacote 22.0.1はtar 7系のストリームAPIへ依存するため、npm内部のtarを8系へ強制置換しない。公式npm/pacoteが互換性を持つ修正版を提供した時点で、開発イメージとCIのnpmを合わせて更新し、空キャッシュでのnpm ci・ビルド・E2E・Trivyを再確認する。7系の追加バックポートが出た場合も対象告知と実イメージで評価する。
 
-この残件を除外設定・検査対象からの削除で成功扱いにしない。Runtime securityのフロント側ゲートは未解決のまま残る。本番デプロイは行わず、既存のProduction imagesの残件も完了扱いにしない。
+その後、ユーザーの了承を得てnpmからpnpm 12.25.1へ移行する方針とした。公式ネイティブ配布物に同梱されたtarは8.0.2で、対象17件の修正版を含む。npmの依存だけを強制置換せず、パッケージ管理ツール全体を公式配布物へ交換する。Dockerから不要になったnpm・Corepack・Yarnを取り除き、アプリの依存管理・整形・CI・E2E・ビルドをpnpmへ揃える。検査の閾値・除外設定は変えない。実イメージでのTrivyと機能検証結果は後続PRへ記録する。
+
+npm lockfileからのimport後、rootのPrettierとfrontendの直接依存は同じ版を維持した。推移依存の6名称（@emnapi/runtime、@napi-rs/wasm-runtime、@tybys/wasm-util、picomatch、semver、tinyglobby）は、元lockfileにも存在する版へ重複が整理された。未承認の新しいアプリ依存バージョンは導入しない。
+
+旧Dockerフロントの依存volumeは保持し、新しいpnpm用node_modules/store volumeで復旧・検証する。本番デプロイは行わず、既存のProduction imagesの残件も完了扱いにしない。
 
 ## 公式根拠
 
@@ -29,3 +33,7 @@ tar 8系はNode.jsストリーム・callback・syncオプション等を変更�
 - [tar 8移行時の破壊的変更](https://github.com/isaacs/node-tar/blob/v8.0.2/CHANGELOG.md)
 - [npm 12.2.3の依存宣言](https://github.com/npm/cli/blob/v12.2.3/package.json)
 - [npm同梱pacoteの呼び出し](https://github.com/npm/cli/blob/v12.2.3/node_modules/pacote/lib/fetcher.js)
+
+- [pnpm公式インストール手順](https://pnpm.io/installation)
+- [pnpm公式配布物12.25.1](https://github.com/pnpm/pnpm/releases/tag/v12.25.1)
+- [pnpm import](https://pnpm.io/cli/import)
