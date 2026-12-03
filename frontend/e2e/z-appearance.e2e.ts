@@ -146,6 +146,7 @@ test("配色を選択・復元し、ログアウトでも保持して入力・�
     const dateSelect = touchPage.getByRole("combobox", {
       name: "詳細を見る日付",
     });
+    await expect(dateSelect).toBeVisible();
     const lastIndex = (await dateSelect.locator("option").count()) - 1;
     await dateSelect.selectOption(String(lastIndex));
     const firstDay = touchPage.getByText("1日", { exact: true });
