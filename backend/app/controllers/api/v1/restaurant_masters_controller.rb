@@ -29,14 +29,16 @@ class Api::V1::RestaurantMastersController < Api::V1::BaseController
 
   def create
     restaurant_master =
-      RestaurantMasters::CreateService.call(
+      RestaurantMasters::IdempotentCreator.call(
         attributes: restaurant_master_create_params,
-        current_staff: current_staff
+        current_staff: current_staff, key: request.headers["Idempotency-Key"]
       )
     render_restaurant_master(
     restaurant_master,
     status: :created
   )
+  rescue RestaurantMasters::IdempotentCreator::ConflictingRequestError => error
+    render_error(message: error.message, status: :conflict, code: "idempotency_conflict")
   end
 
   def update

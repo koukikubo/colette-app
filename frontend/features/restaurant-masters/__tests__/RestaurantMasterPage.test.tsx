@@ -456,7 +456,7 @@ describe("RestaurantMasterMasterPage", () => {
           memo: "入口側のカウンター",
         },
       });
-    });
+    }, expect.any(String));
 
     expect(mocks.fetchRestaurantMasters).toHaveBeenCalledTimes(2);
   });
@@ -765,18 +765,21 @@ describe("RestaurantMasterMasterPage", () => {
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "登録できたか確認できません。",
+      "登録結果を確認できません。同じ内容で再試行してください。入力と送信キーを保持しています。",
     );
 
-    expect(mocks.createRestaurantMaster).toHaveBeenCalledWith({
-      restaurant_master: {
-        restaurant_master_type_id: 10,
-        name: "カウンター1",
-        capacity: 1,
-        active: true,
-        memo: null,
+    expect(mocks.createRestaurantMaster).toHaveBeenCalledWith(
+      {
+        restaurant_master: {
+          restaurant_master_type_id: 10,
+          name: "カウンター1",
+          capacity: 1,
+          active: true,
+          memo: null,
+        },
       },
-    });
+      expect.any(String),
+    );
 
     // 登録失敗時は一覧を再取得しない
     expect(mocks.fetchRestaurantMasters).toHaveBeenCalledTimes(1);
