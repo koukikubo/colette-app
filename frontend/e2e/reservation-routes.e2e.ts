@@ -38,9 +38,30 @@ test("予約ルーティングの直接表示と空き枠", async ({ page }) => 
     path: "test-results/reservation-timeline-main.png",
     fullPage: true,
   });
+  let failedOptions = false;
+  await page.route("**/api/v1/standard_masters*", async (route) => {
+    if (!failedOptions && route.request().method() === "GET") {
+      failedOptions = true;
+      return route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({
+          status: "error",
+          message: "一時的な障害",
+          errors: [],
+        }),
+      });
+    }
+    await route.continue();
+  });
   await page
     .getByRole("link", { name: /^E2Eテーブル .*17:00から予約を登録$/ })
     .click();
+  await page
+    .getByRole("button", { name: "選択肢を再取得", exact: true })
+    .click();
+  await page.unroute("**/api/v1/standard_masters*");
+
   await expect(
     page.getByRole("dialog", { name: "新規予約", exact: true }),
   ).toBeVisible();

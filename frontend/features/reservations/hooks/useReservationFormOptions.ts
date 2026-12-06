@@ -24,6 +24,9 @@ export type UseReservationFormOptionsResult = {
 
   isLoading: boolean;
   errorMessage: string | null;
+  errorStatus: number | null;
+  hasLoaded: boolean;
+  retry: () => void;
 };
 
 // 予約（新規登録・編集）フォームで共通使用する基本コードマスタ情報を取得する。
@@ -36,6 +39,9 @@ export function useReservationFormOptions(): UseReservationFormOptionsResult {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [unauthorized, setUnauthorized] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const recoveryRevision = useSessionReadRetry(unauthorized);
 
   // 予約フォームの初回表示に選択肢として使用する必要なコード情報を取得する。
@@ -47,6 +53,7 @@ export function useReservationFormOptions(): UseReservationFormOptionsResult {
       setIsLoading(true);
       setErrorMessage(null);
       setUnauthorized(false);
+      setErrorStatus(null);
 
       try {
         // 基本コードと席マスタは互いに依存しないため、並列で取得する。
@@ -56,6 +63,8 @@ export function useReservationFormOptions(): UseReservationFormOptionsResult {
             fetchRestaurantMasters(controller.signal),
           ]);
 
+        if (controller.signal.aborted) return;
+        setHasLoaded(true);
         setStandardCodes(standardCodesResponse.data.standard_masters);
         // 無効な席は除外しない。編集時にはその時点のマスタ情報から選択肢を選択できる形式が好ましいため、全件取得する。
         setRestaurantMasters(restaurantMastersResponse.data.restaurant_masters);
@@ -65,7 +74,15 @@ export function useReservationFormOptions(): UseReservationFormOptionsResult {
         setUnauthorized(
           error instanceof ApiClientError && error.status === 401,
         );
-        setErrorMessage("予約フォームのマスタ情報を取得できませんでした。");
+        const status = error instanceof ApiClientError ? error.status : null;
+        setErrorStatus(status);
+        setErrorMessage(
+          status === 401
+            ? "セッションが切れています。再認証後に取得を再開します。"
+            : status === 403
+              ? "この情報を取得する権限がありません。"
+              : "予約フォームのマスタ情報を取得できませんでした。",
+        );
       } finally {
         if (!controller.signal.aborted) {
           setIsLoading(false);
@@ -78,7 +95,7 @@ export function useReservationFormOptions(): UseReservationFormOptionsResult {
     return () => {
       controller.abort();
     };
-  }, [recoveryRevision]);
+  }, [recoveryRevision, revision]);
 
   // standardCodes から system_key が指定されたものを探し、有効なアイテムのみを返す。
   function findActiveStandardListCodes(systemKey: string): StandardListCode[] {
@@ -102,5 +119,11 @@ export function useReservationFormOptions(): UseReservationFormOptionsResult {
     restaurantMasters,
     isLoading,
     errorMessage,
+    errorStatus,
+    hasLoaded,
+    // GETだけを再試行する。入力や保存要求は初期化・再送しない。
+    retry: () => {
+      if (!isLoading) setRevision((value) => value + 1);
+    },
   };
 }
