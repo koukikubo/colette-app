@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { isInternalGuardPop } from "@/lib/guard-history";
 
 // 同一URLの保護用履歴を1件置き、Backがページを離れる前に破棄確認する。
 // 保存後のBackでは保護用履歴を読み飛ばす。タブ切替はreplaceStateなので入力を維持する。
@@ -49,7 +50,8 @@ export function useCustomerDetailDraftGuard(isDirty: boolean) {
         event.stopImmediatePropagation();
       }
     };
-    const pop = () => {
+    const pop = (event: PopStateEvent) => {
+      if (isInternalGuardPop(event)) return;
       if (!guarded.current || leaving.current) return;
       if (restoring.current) {
         restoring.current = false;

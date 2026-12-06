@@ -1,5 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import {
+  isInternalGuardPop,
+  removeGuardHistoryEntry,
+} from "@/lib/guard-history";
 
 // 同一URLの保護履歴でBack・通常リンクも扱い、保存結果不明の要求を画面移動で失わせない。
 export function useMutationDraftGuard(
@@ -81,7 +85,8 @@ export function useMutationDraftGuard(
       }
       // 確認後に別ハンドラが遷移を中止する場合があるため、リンクでは保護を解除しない。
     };
-    const pop = () => {
+    const pop = (event: PopStateEvent) => {
+      if (isInternalGuardPop(event)) return;
       if (!guarded.current || leaving.current) return;
       if (restoring.current) {
         restoring.current = false;
@@ -110,7 +115,7 @@ export function useMutationDraftGuard(
         window.location.href === originalUrl.current &&
         window.history.state?.coletteMutationGuard === token.current
       ) {
-        window.history.back();
+        removeGuardHistoryEntry();
       }
     };
   }, [dialog]);
