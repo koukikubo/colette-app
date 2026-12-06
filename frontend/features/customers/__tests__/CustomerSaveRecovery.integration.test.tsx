@@ -88,3 +88,20 @@ it("未保存入力を閉じる前に確認し、続行なら入力を維持す�
   expect(screen.queryByLabelText(/顧客名/)).not.toBeInTheDocument();
   expect(mocks.create).not.toHaveBeenCalled();
 });
+it("登録応答を失っても入力とキーを固定し同じ内容で再試行する", async () => {
+  mocks.create.mockRejectedValueOnce(new Error("response lost"));
+  const user = await openForm();
+  await user.type(screen.getByLabelText(/顧客名/), "再送対象");
+  await user.type(screen.getByLabelText(/フリガナ/), "サイソウタイショウ");
+  await user.click(screen.getByRole("button", { name: "登録内容を確認" }));
+  await user.click(screen.getByRole("button", { name: "登録する" }));
+  expect(
+    await screen.findByRole("button", { name: "同じ内容で再試行" }),
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText(/顧客名/)).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "同じ内容で再試行" }));
+  await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(2));
+  const [first, second] = mocks.create.mock.calls;
+  expect(first[1]).toEqual(expect.any(String));
+  expect(second).toEqual(first);
+});

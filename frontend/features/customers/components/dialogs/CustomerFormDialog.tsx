@@ -31,7 +31,8 @@ import {
   EMPTY_CUSTOMER_FORM_VALUES,
   type CustomerFormValues,
 } from "../../customer-form";
-import type { Customer } from "../../types";
+import { useMutationDraftGuard } from "@/hooks/useMutationDraftGuard";
+import type { CreateCustomerRequest, Customer } from "../../types";
 import { CustomerForm } from "../form/CustomerForm";
 import { CustomerFormConfirmDialog } from "./CustomerFormConfirmDialog";
 import { CustomerVisibilitySection } from "../form/CustomerVisibilitySection";
@@ -99,18 +100,18 @@ export function CustomerFormDialog({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isEdit = mode === "edit";
+  const [uncertain, setUncertain] = useState(false);
+  // 結果不明なら入力とキーを固定し、別の登録操作へ置き換えない。
+  const creation = useRef<{
+    key: string;
+    payload: CreateCustomerRequest;
+  } | null>(null);
+  const guard = useMutationDraftGuard(
+    open && !saved && hasUnsavedChanges,
+    open && !saved && (isSubmitting || uncertain),
+  );
   const { fieldErrors, setFieldErrors, clearFieldError, clearAllFieldErrors } =
     useFieldErrors();
-
-  useEffect(() => {
-    if (!open || !hasUnsavedChanges || saved) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [open, hasUnsavedChanges, saved]);
 
   // 非表示確認画面の状態管理
   const [visibilityDialogOpen, setVisibilityDialogOpen] = useState(false);
@@ -198,17 +199,38 @@ export function CustomerFormDialog({
           buildUpdateCustomerRequest(values, editSnapshot.current.lock_version),
         );
       } else {
-        await createCustomer(buildCreateCustomerRequest(values));
+        const operation = creation.current ?? {
+          key: crypto.randomUUID(),
+          payload: buildCreateCustomerRequest(values),
+        };
+        creation.current = operation;
+        const result = await createCustomer(operation.payload, operation.key);
+        if (!result?.data?.customer?.id)
+          throw new Error("登録結果を確認できません");
+        creation.current = null;
+        setUncertain(false);
       }
 
       // 保存の確定と、表示更新の失敗を別の状態として扱う。
+      guard.release();
       setSaved(true);
       setConfirmOpen(false);
       await refreshAfterSave();
     } catch (error) {
       setConfirmOpen(false);
 
-      if (error instanceof ApiClientError) {
+      if (
+        !isEdit &&
+        (uncertain ||
+          !(error instanceof ApiClientError) ||
+          ![400, 403, 422].includes(error.status))
+      ) {
+        setUncertain(true);
+        setErrors([
+          "登録結果を確認できません。同じ内容で再試行してください。入力と送信キーは保持しています。",
+        ]);
+      } else if (error instanceof ApiClientError) {
+        creation.current = null;
         if (error.status === 422 && !Array.isArray(error.errors)) {
           setFieldErrors(error.errors);
           setErrors([error.message]);
@@ -247,9 +269,7 @@ export function CustomerFormDialog({
   }
 
   function handleDialogOpenChange(nextOpen: boolean) {
-    if (isSubmitting) {
-      return;
-    }
+    if (isSubmitting || uncertain) return;
 
     if (!nextOpen && hasUnsavedChanges) {
       setDiscardOpen(true);
@@ -297,14 +317,14 @@ export function CustomerFormDialog({
             </p>
           )}
           <Button
-            disabled={isSubmitting}
+            disabled={isSubmitting || uncertain}
             onClick={() => void refreshAfterSave()}
           >
             表示を再取得
           </Button>
           <Button
             variant="outline"
-            disabled={isSubmitting}
+            disabled={isSubmitting || uncertain}
             onClick={() => {
               setSaved(false);
               onOpenChange(false);
@@ -332,6 +352,7 @@ export function CustomerFormDialog({
             </DialogDescription>
           </DialogHeader>
 
+          {guard.message && <p role="status">{guard.message}</p>}
           <CustomerForm
             formId={FORM_ID}
             values={values}
@@ -339,7 +360,7 @@ export function CustomerFormDialog({
             isCustomerRankLoading={isCustomerRankLoading}
             errors={errors}
             fieldErrors={fieldErrors}
-            disabled={isSubmitting}
+            disabled={isSubmitting || uncertain}
             onChange={setValues}
             onClearFieldError={clearFieldError}
             onSubmit={handleRequestConfirm}
@@ -349,7 +370,7 @@ export function CustomerFormDialog({
             <CustomerVisibilitySection
               customer={customer}
               allowVisibilityChange={allowVisibilityChange}
-              disabled={isSubmitting}
+              disabled={isSubmitting || uncertain}
               onRequestChange={() => setVisibilityDialogOpen(true)}
             />
           )}
@@ -358,13 +379,26 @@ export function CustomerFormDialog({
             <Button
               type="button"
               variant="outline"
-              disabled={isSubmitting}
+              disabled={isSubmitting || uncertain}
               onClick={() => handleDialogOpenChange(false)}
             >
               キャンセル
             </Button>
 
-            <Button type="submit" form={FORM_ID} disabled={isSubmitting}>
+            {uncertain && (
+              <Button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => void handleConfirm()}
+              >
+                同じ内容で再試行
+              </Button>
+            )}
+            <Button
+              type="submit"
+              form={FORM_ID}
+              disabled={isSubmitting || uncertain}
+            >
               {isEdit ? "更新内容を確認" : "登録内容を確認"}
             </Button>
           </DialogFooter>
