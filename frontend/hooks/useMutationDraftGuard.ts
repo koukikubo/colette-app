@@ -2,7 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 
 // 同一URLの保護履歴でBack・通常リンクも扱い、保存結果不明の要求を画面移動で失わせない。
-export function useMutationDraftGuard(dirty: boolean, pending: boolean) {
+export function useMutationDraftGuard(
+  dirty: boolean,
+  pending: boolean,
+  options: { dialog?: boolean } = {},
+) {
+  const token = useRef(crypto.randomUUID());
+  const originalUrl = useRef("");
+  const dialog = options.dialog ?? false;
   const state = useRef({ dirty: false, pending: false });
   const guarded = useRef(false),
     restoring = useRef(false),
@@ -12,10 +19,11 @@ export function useMutationDraftGuard(dirty: boolean, pending: boolean) {
     state.current = { dirty, pending };
     if ((dirty || pending) && !guarded.current) {
       window.history.pushState(
-        { ...window.history.state },
+        { ...window.history.state, coletteMutationGuard: token.current },
         "",
         window.location.href,
       );
+      originalUrl.current = window.location.href;
       guarded.current = true;
     }
   }, [dirty, pending]);
@@ -94,8 +102,18 @@ export function useMutationDraftGuard(dirty: boolean, pending: boolean) {
       window.removeEventListener("beforeunload", unload);
       window.removeEventListener("popstate", pop);
       document.removeEventListener("click", link, true);
+      // ダイアログはページを残して消えるため、所有する同一URLの保護履歴を戻す。
+      // 遷移済みの履歴や他ガードの履歴は操作しない。
+      if (
+        dialog &&
+        guarded.current &&
+        window.location.href === originalUrl.current &&
+        window.history.state?.coletteMutationGuard === token.current
+      ) {
+        window.history.back();
+      }
     };
-  }, []);
+  }, [dialog]);
   return {
     message,
     allowDiscard,

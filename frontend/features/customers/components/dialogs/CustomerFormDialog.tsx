@@ -109,6 +109,7 @@ export function CustomerFormDialog({
   const guard = useMutationDraftGuard(
     open && !saved && hasUnsavedChanges,
     open && !saved && (isSubmitting || uncertain),
+    { dialog: true },
   );
   const { fieldErrors, setFieldErrors, clearFieldError, clearAllFieldErrors } =
     useFieldErrors();
