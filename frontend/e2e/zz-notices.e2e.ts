@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-async function login(page: Page, name: string) {
-  await page.goto("/login");
+async function login(page: Page, name: string, returnTo?: string) {
+  await page.goto(
+    returnTo ? `/login?return_to=${encodeURIComponent(returnTo)}` : "/login",
+  );
   await page.getByRole("combobox", { name: "担当者", exact: true }).click();
   await page.getByRole("option", { name: new RegExp(name) }).click();
   await page
@@ -15,7 +17,11 @@ async function login(page: Page, name: string) {
     await page.getByRole("button", { name: "ログイン", exact: true }).click();
     expect((await response).status()).toBe(200);
   }).toPass({ intervals: [1000, 5000, 10000], timeout: 75000 });
-  await expect(page).toHaveURL(/\/dashboard$/);
+  if (returnTo)
+    await expect(page).toHaveURL(
+      new URL(returnTo, process.env.E2E_BASE_URL).href,
+    );
+  else await expect(page).toHaveURL(/\/dashboard$/);
 }
 // 合成データ専用DBで、保存応答喪失・別担当者の既読・更新・取消までを実サービスで照合する。
 test("社内お知らせを再送・共有し、本人別の未読とカレンダーと取消を維持する", async ({
@@ -161,6 +167,12 @@ test("社内お知らせを再送・共有し、本人別の未読とカレン�
     await expect(
       page.getByText("このお知らせは取り消されています。", { exact: true }),
     ).toHaveCount(0);
+    // ログインページを経由しても、お知らせ詳細のクエリと位置を保持する。
+    await page.context().clearCookies();
+    await login(page, "E2E管理者", `/notices/${id}?state=published#body`);
+    await expect(
+      page.getByRole("heading", { name: title, exact: true }),
+    ).toBeVisible();
   } finally {
     await reader.close();
   }

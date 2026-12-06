@@ -82,12 +82,17 @@ it("一時障害を未認証と扱わず、再取得で復旧する", async () =
 });
 it("ログイン後の戻り先はアプリ内の業務画面に限定する", () => {
   expect(safeReturnPath("/customers?page=2")).toBe("/customers?page=2");
+  expect(safeReturnPath("/notices/123?state=published#body")).toBe("/notices/123?state=published#body");
+  expect(safeReturnPath("/notices")).toBe("/notices");
+  expect(safeReturnPath("/notices/new")).toBe("/notices/new");
   for (const value of [
     "//evil.test",
     "https://evil.test",
     "/login",
     "/api/v1/customers",
     "/customers\\evil",
+    "/notices-evil",
+    "/notices/../login",
   ])
     expect(safeReturnPath(value)).toBe("/dashboard");
 });
