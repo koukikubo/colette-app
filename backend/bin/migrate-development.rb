@@ -14,3 +14,5 @@ unless actual["name"] == "backend_development" && actual["port"].to_i == 5432 &&
   abort "Refusing migration: active database server does not match local Compose"
 end
 ActiveRecord::Base.connection_pool.migration_context.migrate
+# migrationと同じ接続を検証した後、CIのschema:loadにも変更を引き継ぐ。
+ActiveRecord::Tasks::DatabaseTasks.dump_schema(ActiveRecord::Base.connection_db_config)
