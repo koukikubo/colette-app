@@ -98,9 +98,18 @@ test("社内お知らせを再送・共有し、本人別の未読とカレン�
   await reauthentication
     .getByLabel("パスワード")
     .fill(process.env.E2E_PASSWORD!);
-  await reauthentication
-    .getByRole("button", { name: "再認証して戻る" })
-    .click();
+  // 同じ担当者の実際のログイン制限は維持し、429の場合だけ解除を待つ。
+  await expect(async () => {
+    const loginResponse = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/v1/staff/login" &&
+        response.request().method() === "POST",
+    );
+    await reauthentication
+      .getByRole("button", { name: "再認証して戻る" })
+      .click();
+    expect((await loginResponse).status()).toBe(200);
+  }).toPass({ intervals: [1000, 5000, 10000], timeout: 75000 });
   await expect(reauthentication).not.toBeVisible();
   await expect(
     page.getByRole("heading", { name: title, exact: true }),
