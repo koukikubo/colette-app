@@ -202,6 +202,8 @@ export function StandardCodeMasterPage() {
 
   const loadStandardListCodes = useCallback(
     async (standardMasterId: number) => {
+      // 保存開始後に選択が変わった場合、現在の要求世代・loadingへ干渉しない。
+      if (!mounted.current || selectedId.current !== standardMasterId) return;
       const revision = ++listRequest.current;
       const current = () =>
         mounted.current &&
@@ -341,13 +343,12 @@ export function StandardCodeMasterPage() {
   // 変更点: asyncに変更
   // 理由: 登録・編集・無効化後に再取得完了を待てるようにするため
   const handleReloadStandardListCodes = useCallback(async () => {
-    if (!selectedStandardCodeId) return;
-
+    const currentId = selectedId.current;
+    if (!currentId || !mounted.current) return;
     setIsLoadingStandardListCodes(true);
     setStandardListCodeError(null);
-
-    await loadStandardListCodes(selectedStandardCodeId);
-  }, [selectedStandardCodeId, loadStandardListCodes]);
+    await loadStandardListCodes(currentId);
+  }, [loadStandardListCodes]);
 
   // 変更点: ここから下にCRUD用handlerを移動
   // 理由: handleReloadStandardCodes / handleReloadStandardListCodes を参照するため、
