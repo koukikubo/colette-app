@@ -1,7 +1,7 @@
 "use client";
 
 import { PermissionGate } from "@/features/staff-auth/components/session/PermissionGate";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 
 import {
@@ -71,6 +71,19 @@ function filterStandardCodes(
 }
 
 export function StandardCodeMasterPage() {
+  // 親選択と要求の世代を同時に照合し、古い成功・失敗・loadingを採用しない。
+  const mounted = useRef(true);
+  const selectedId = useRef<number | null>(null);
+  const listRequest = useRef(0);
+  const masterRequest = useRef(0);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      listRequest.current++;
+      masterRequest.current++;
+    };
+  }, []);
   const [usagePlaces, setUsagePlaces] = useState<StandardCodeUsagePlace[]>([]);
   const [standardCodes, setStandardCodes] = useState<StandardCode[]>([]);
   const [standardListCodes, setStandardListCodes] = useState<
@@ -163,6 +176,7 @@ export function StandardCodeMasterPage() {
 
         setUsagePlaces(standardCodeResponse.data.usage_places ?? []);
         setStandardCodes(codes);
+        selectedId.current = firstCode?.id ?? null;
         setSelectedStandardCode(firstCode);
         setStandardListCodes(listCodes);
         setStandardListCodeError(listCodeError);
@@ -188,38 +202,48 @@ export function StandardCodeMasterPage() {
 
   const loadStandardListCodes = useCallback(
     async (standardMasterId: number) => {
+      const revision = ++listRequest.current;
+      const current = () =>
+        mounted.current &&
+        revision === listRequest.current &&
+        selectedId.current === standardMasterId;
       try {
         const response = await fetchStandardListCodes(standardMasterId);
-
-        const listCodes = response.data.standard_list_masters;
-
-        setStandardListCodes(listCodes);
+        if (!current()) return;
+        setStandardListCodes(response.data.standard_list_masters);
+        setStandardListCodeError(null);
       } catch (error) {
+        if (!current()) return;
         console.error(error);
         setStandardListCodeError(STANDARD_LIST_CODE_FETCH_ERROR_MESSAGE);
       } finally {
-        setIsLoadingStandardListCodes(false);
+        if (current()) setIsLoadingStandardListCodes(false);
       }
     },
     [],
   );
 
   const handleReloadStandardCodes = useCallback(async () => {
+    const revision = ++masterRequest.current;
+    const current = () => mounted.current && revision === masterRequest.current;
     setIsLoadingStandardCodes(true);
     setStandardCodeError(null);
 
     try {
       const response = await fetchStandardCodes();
 
+      if (!current()) return;
       const codes = response.data.standard_masters;
 
       const nextSelectedStandardCode =
-        codes.find((code) => code.id === selectedStandardCodeId) ??
+        codes.find((code) => code.id === selectedId.current) ??
         codes[0] ??
         null;
 
       setUsagePlaces(response.data.usage_places ?? []);
       setStandardCodes(codes);
+      selectedId.current = nextSelectedStandardCode?.id ?? null;
+      ++listRequest.current;
       setSelectedStandardCode(nextSelectedStandardCode);
 
       if (!nextSelectedStandardCode) {
@@ -235,15 +259,18 @@ export function StandardCodeMasterPage() {
 
       await loadStandardListCodes(nextSelectedStandardCode.id);
     } catch (error) {
+      if (!current()) return;
       console.error(error);
       setStandardCodeError(STANDARD_CODE_FETCH_ERROR_MESSAGE);
     } finally {
-      setIsLoadingStandardCodes(false);
+      if (current()) setIsLoadingStandardCodes(false);
     }
-  }, [selectedStandardCodeId, loadStandardListCodes]);
+  }, [loadStandardListCodes]);
 
   const switchSelectedStandardCode = useCallback(
     (standardCode: StandardCode | null) => {
+      selectedId.current = standardCode?.id ?? null;
+      ++listRequest.current;
       setSelectedStandardCode(standardCode);
       setStandardListCodes([]);
       setStandardListCodeError(null);
