@@ -14,3 +14,16 @@ export function removeGuardHistoryEntry() {
   );
   window.history.back();
 }
+
+// 最後に保護履歴を作った画面だけがBackを処理し、親と子の二重移動を防ぐ。
+const owners: string[] = [];
+export function registerHistoryGuard(token: string) {
+  if (!owners.includes(token)) owners.push(token);
+  return () => {
+    const index = owners.indexOf(token);
+    if (index >= 0) owners.splice(index, 1);
+  };
+}
+export function ownsHistoryGuard(token: string) {
+  return owners.at(-1) === token;
+}

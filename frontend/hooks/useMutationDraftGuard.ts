@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   isInternalGuardPop,
+  registerHistoryGuard,
+  ownsHistoryGuard,
   removeGuardHistoryEntry,
 } from "@/lib/guard-history";
 
@@ -13,6 +15,7 @@ export function useMutationDraftGuard(
 ) {
   const token = useRef(crypto.randomUUID());
   const originalUrl = useRef("");
+  const unregister = useRef<(() => void) | null>(null);
   const dialog = options.dialog ?? false;
   const state = useRef({ dirty: false, pending: false });
   const guarded = useRef(false),
@@ -29,6 +32,7 @@ export function useMutationDraftGuard(
       );
       originalUrl.current = window.location.href;
       guarded.current = true;
+      unregister.current = registerHistoryGuard(token.current);
     }
   }, [dirty, pending]);
   function allowDiscard() {
@@ -86,7 +90,7 @@ export function useMutationDraftGuard(
       // 確認後に別ハンドラが遷移を中止する場合があるため、リンクでは保護を解除しない。
     };
     const pop = (event: PopStateEvent) => {
-      if (isInternalGuardPop(event)) return;
+      if (isInternalGuardPop(event) || !ownsHistoryGuard(token.current)) return;
       if (!guarded.current || leaving.current) return;
       if (restoring.current) {
         restoring.current = false;
@@ -104,6 +108,8 @@ export function useMutationDraftGuard(
     window.addEventListener("popstate", pop);
     document.addEventListener("click", link, true);
     return () => {
+      unregister.current?.();
+      unregister.current = null;
       window.removeEventListener("beforeunload", unload);
       window.removeEventListener("popstate", pop);
       document.removeEventListener("click", link, true);

@@ -55,3 +55,28 @@ it("ダイアログの履歴解消で顧客詳細の後続入力保護を解除�
   window.dispatchEvent(new PopStateEvent("popstate"));
   expect(forward).toHaveBeenCalledTimes(1);
 });
+
+it("ダイアログでBackを中止しても親の後続編集を保護する", () => {
+  const parent = renderHook(({ dirty }) => useCustomerDetailDraftGuard(dirty), {
+    initialProps: { dirty: true },
+  });
+  parent.rerender({ dirty: false });
+  const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+  const forward = vi
+    .spyOn(window.history, "forward")
+    .mockImplementation(() => {});
+  vi.spyOn(window, "confirm").mockReturnValue(false);
+  const dialog = renderHook(() =>
+    useMutationDraftGuard(true, false, { dialog: true }),
+  );
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  expect(back).not.toHaveBeenCalled();
+  expect(forward).toHaveBeenCalledTimes(1);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  dialog.unmount();
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  parent.rerender({ dirty: true });
+  const unload = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(unload);
+  expect(unload.defaultPrevented).toBe(true);
+});
