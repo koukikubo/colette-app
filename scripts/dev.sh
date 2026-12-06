@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # DB・依存の変更を単なる起動から分離する。volume削除・seedは行わない。
 case "${1:-}" in
-  build) docker compose build backend frontend ;;
+  build) docker compose build db backend frontend ;;
   install)
     docker compose run --rm --no-deps backend bundle install
     docker compose run --rm --no-deps frontend pnpm install --frozen-lockfile --store-dir /pnpm/store
