@@ -1,6 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
+import { ApiClientError } from "@/lib/api/api-client";
 import { renderWithOwner } from "@/test-utils/auth";
 import { CustomerListPageClient } from "../components/list/CustomerListPageClient";
 const mocks = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn() }));
@@ -104,4 +105,28 @@ it("登録応答を失っても入力とキーを固定し同じ内容で再試�
   const [first, second] = mocks.create.mock.calls;
   expect(first[1]).toEqual(expect.any(String));
   expect(second).toEqual(first);
+});
+
+it("結果不明後の確定した項目エラーでは同じキーで入力を修正できる", async () => {
+  mocks.create
+    .mockRejectedValueOnce(new Error("response lost"))
+    .mockRejectedValueOnce(
+      new ApiClientError("項目エラー", 422, { name: ["見直してください"] }),
+    );
+  const user = await openForm();
+  await user.type(screen.getByLabelText(/顧客名/), "修正前");
+  await user.type(screen.getByLabelText(/フリガナ/), "シュウセイマエ");
+  await user.click(screen.getByRole("button", { name: "登録内容を確認" }));
+  await user.click(screen.getByRole("button", { name: "登録する" }));
+  await user.click(
+    await screen.findByRole("button", { name: "同じ内容で再試行" }),
+  );
+  await waitFor(() => expect(screen.getByLabelText(/顧客名/)).toBeEnabled());
+  await user.clear(screen.getByLabelText(/顧客名/));
+  await user.type(screen.getByLabelText(/顧客名/), "修正後");
+  await user.click(screen.getByRole("button", { name: "登録内容を確認" }));
+  await user.click(screen.getByRole("button", { name: "登録する" }));
+  await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(3));
+  expect(mocks.create.mock.calls[2][1]).toBe(mocks.create.mock.calls[0][1]);
+  expect(mocks.create.mock.calls[2][0].customer.name).toBe("修正後");
 });

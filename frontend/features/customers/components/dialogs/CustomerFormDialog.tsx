@@ -200,10 +200,13 @@ export function CustomerFormDialog({
           buildUpdateCustomerRequest(values, editSnapshot.current.lock_version),
         );
       } else {
-        const operation = creation.current ?? {
-          key: crypto.randomUUID(),
-          payload: buildCreateCustomerRequest(values),
-        };
+        const operation =
+          uncertain && creation.current
+            ? creation.current
+            : {
+                key: creation.current?.key ?? crypto.randomUUID(),
+                payload: buildCreateCustomerRequest(values),
+              };
         creation.current = operation;
         const result = await createCustomer(operation.payload, operation.key);
         if (!result?.data?.customer?.id)
@@ -222,6 +225,12 @@ export function CustomerFormDialog({
 
       if (
         !isEdit &&
+        !(
+          error instanceof ApiClientError &&
+          error.status === 422 &&
+          !Array.isArray(error.errors) &&
+          Object.keys(error.errors).length > 0
+        ) &&
         (uncertain ||
           !(error instanceof ApiClientError) ||
           ![400, 403, 422].includes(error.status))
@@ -231,7 +240,9 @@ export function CustomerFormDialog({
           "登録結果を確認できません。同じ内容で再試行してください。入力と送信キーは保持しています。",
         ]);
       } else if (error instanceof ApiClientError) {
-        creation.current = null;
+        // 同一キー再送の項目エラーは未保存が確定。キーは保持し、修正を許可する。
+        setUncertain(false);
+        if (error.status !== 422) creation.current = null;
         if (error.status === 422 && !Array.isArray(error.errors)) {
           setFieldErrors(error.errors);
           setErrors([error.message]);
