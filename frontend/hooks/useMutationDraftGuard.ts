@@ -23,6 +23,7 @@ export function useMutationDraftGuard(
     leaving = useRef(false);
   const [message, setMessage] = useState("");
   useEffect(() => {
+    if (leaving.current) return;
     state.current = { dirty, pending };
     if ((dirty || pending) && !guarded.current) {
       window.history.pushState(
@@ -102,6 +103,9 @@ export function useMutationDraftGuard(
         return;
       }
       leaving.current = true;
+      // 下に積まれた親ガードへ次のpopを委譲し、同一URLで停止しない。
+      unregister.current?.();
+      unregister.current = null;
       window.history.back();
     };
     window.addEventListener("beforeunload", unload);
@@ -128,9 +132,20 @@ export function useMutationDraftGuard(
   return {
     message,
     allowDiscard,
-    release: () => {
+    release: (after?: () => void) => {
       leaving.current = true;
       state.current = { dirty: false, pending: false };
+      // モーダル成功時は保護用の同一URLを解消してから、本来の戻る操作を行う。
+      if (
+        after &&
+        guarded.current &&
+        window.history.state?.coletteMutationGuard === token.current
+      ) {
+        guarded.current = false;
+        unregister.current?.();
+        unregister.current = null;
+        removeGuardHistoryEntry(after);
+      } else after?.();
     },
   };
 }

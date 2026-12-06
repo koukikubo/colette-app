@@ -1,5 +1,6 @@
 "use client";
 
+import { useMutationDraftGuard } from "@/hooks/useMutationDraftGuard";
 import { NavigationLink } from "@/components/common/navigation-link";
 
 import { useEffect, useRef, useState } from "react";
@@ -59,6 +60,10 @@ export function PendingCheckoutList({ targetDate }: { targetDate: string }) {
   const uncertain = batch.some((item) => item.status === "uncertain");
   const retryable = batch.some((item) =>
     ["pending", "uncertain"].includes(item.status),
+  );
+  const guard = useMutationDraftGuard(
+    selected.length > 0 || batch.length > 0,
+    busy || uncertain || (started && retryable),
   );
   const tentativeCount = batch.filter(
     (item) => item.reservation.reservation_status?.code === "tentative",
@@ -179,6 +184,7 @@ export function PendingCheckoutList({ targetDate }: { targetDate: string }) {
       data-page-guide="reservation-pending"
       className="rounded-lg bg-amber-50 p-3 dark:bg-amber-950/30"
     >
+      {guard.message && <p role="alert">{guard.message}</p>}
       <Button
         variant="ghost"
         aria-expanded={open}

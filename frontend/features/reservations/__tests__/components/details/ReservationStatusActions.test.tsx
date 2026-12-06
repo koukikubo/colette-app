@@ -334,3 +334,47 @@ describe("ReservationStatusActions", () => {
     );
   });
 });
+
+it("来店結果の結果不明後に認証拒否されても同じ入力とキーを保つ", async () => {
+  mocks.cancelReservation
+    .mockReset()
+    .mockRejectedValueOnce(new ApiClientError("通信切断", 502))
+    .mockRejectedValueOnce(new ApiClientError("再認証", 401))
+    .mockResolvedValueOnce({
+      data: {
+        reservation: {
+          ...booking(),
+          canceled_at: "2026-09-08T20:00:00+09:00",
+          cancellation_kind: "regular",
+          lock_version: 1,
+        },
+      },
+    });
+  render(<ReservationStatusActions reservation={booking()} />);
+  await userEvent.click(
+    screen.getByRole("button", { name: "予約をキャンセル" }),
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "キャンセルを確定" }),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "戻る" }));
+  const link = document.createElement("a");
+  link.href = "/customers";
+  document.body.append(link);
+  const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+  link.dispatchEvent(click);
+  expect(click.defaultPrevented).toBe(true);
+  await userEvent.click(
+    screen.getByRole("button", { name: "同じ操作を再試行" }),
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "同じ操作を再試行" }),
+  );
+  expect(mocks.cancelReservation.mock.calls[1]).toEqual(
+    mocks.cancelReservation.mock.calls[0],
+  );
+  expect(mocks.cancelReservation.mock.calls[2]).toEqual(
+    mocks.cancelReservation.mock.calls[0],
+  );
+  link.remove();
+});

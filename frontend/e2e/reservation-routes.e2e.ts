@@ -52,6 +52,21 @@ test("予約ルーティングの直接表示と空き枠", async ({ page }) => 
     path: "test-results/reservation-slot-modal.png",
     fullPage: true,
   });
+  // dirtyなモーダルは閉鎖・Escape・Backを中止しても入力を保持する。
+  await page.getByLabel(/^予約者名/).fill("入力保全E2E");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByLabel(/^予約者名/)).toHaveValue("入力保全E2E");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel(/^予約者名/)).toHaveValue("入力保全E2E");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.goBack();
+  await expect(
+    page.getByRole("dialog", { name: "新規予約", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel(/^予約者名/)).toHaveValue("入力保全E2E");
+  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page).toHaveURL(/\/reservations$/);
 
