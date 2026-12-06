@@ -41,7 +41,10 @@ export function RestaurantMasterMasterPage() {
   React.useEffect(() => {
     let cancelled = false;
 
-    void Promise.all([fetchRestaurantMasters(), fetchStandardCodes()])
+    void Promise.all([
+      fetchRestaurantMasters(),
+      fetchStandardCodes(undefined, ["restaurant_master_type"]),
+    ])
       .then(([RestaurantMastersResponse, standardCodesResponse]) => {
         if (cancelled) return;
 

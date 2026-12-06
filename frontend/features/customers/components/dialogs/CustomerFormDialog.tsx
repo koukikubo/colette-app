@@ -126,7 +126,9 @@ export function CustomerFormDialog({
       setIsCustomerRankLoading(true);
 
       try {
-        const response = await fetchStandardCodes(controller.signal);
+        const response = await fetchStandardCodes(controller.signal, [
+          "customer_rank",
+        ]);
 
         const customerRankMaster = response.data.standard_masters.find(
           (standardMaster) => standardMaster.system_key === "customer_rank",
