@@ -447,18 +447,23 @@ describe("RestaurantMasterMasterPage", () => {
     );
 
     await waitFor(() => {
-      expect(mocks.createRestaurantMaster).toHaveBeenCalledWith({
-        restaurant_master: {
-          restaurant_master_type_id: 10,
-          name: "カウンター1",
-          capacity: 2,
-          active: true,
-          memo: "入口側のカウンター",
+      expect(mocks.createRestaurantMaster).toHaveBeenCalledWith(
+        {
+          restaurant_master: {
+            restaurant_master_type_id: 10,
+            name: "カウンター1",
+            capacity: 2,
+            active: true,
+            memo: "入口側のカウンター",
+          },
         },
-      });
-    }, expect.any(String));
+        expect.any(String),
+      );
+    });
 
-    expect(mocks.fetchRestaurantMasters).toHaveBeenCalledTimes(2);
+    await waitFor(() =>
+      expect(mocks.fetchRestaurantMasters).toHaveBeenCalledTimes(2),
+    );
   });
 
   // 入力チェック
