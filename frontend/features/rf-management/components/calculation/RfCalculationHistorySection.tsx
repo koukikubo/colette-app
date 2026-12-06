@@ -1,5 +1,7 @@
 "use client";
 
+import { PermissionGate } from "@/features/staff-auth/components/session/PermissionGate";
+import { retryRfCalculationDelivery } from "../../api/rf-management-api";
 import { useState } from "react";
 import { PaginationControls } from "@/components/common/pagination/PaginationControls";
 import {
@@ -40,6 +42,25 @@ export function RfCalculationHistorySection({
   reloadKey = 0,
   onApplied,
 }: RfCalculationHistorySectionProps) {
+  const [deliveryReload, setDeliveryReload] = useState(0);
+  const [deliveryBusy, setDeliveryBusy] = useState<number | null>(null);
+  const [deliveryMessage, setDeliveryMessage] = useState("");
+  async function retryDelivery(id: number) {
+    if (deliveryBusy !== null) return;
+    setDeliveryBusy(id);
+    setDeliveryMessage("");
+    try {
+      await retryRfCalculationDelivery(id);
+      setDeliveryMessage("同じ計算履歴のJob登録状態を更新しました。");
+      setDeliveryReload((value) => value + 1);
+    } catch {
+      setDeliveryMessage(
+        "再登録の結果を確認できません。一覧を再取得して同じ履歴を確認してください。",
+      );
+    } finally {
+      setDeliveryBusy(null);
+    }
+  }
   const [selectedCalculationRunId, setSelectedCalculationRunId] = useState<
     number | null
   >(null);
@@ -52,7 +73,7 @@ export function RfCalculationHistorySection({
     useRfCalculationRuns({
       page: currentPage,
       perPage: 10,
-      reloadKey,
+      reloadKey: reloadKey + deliveryReload,
     });
 
   if (isLoading) {
@@ -225,6 +246,31 @@ export function RfCalculationHistorySection({
 
                   <div className="flex flex-wrap items-center gap-2 md:justify-end">
                     <RfCalculationStatusBadge status={calculationRun.status} />
+                    {calculationRun.status === "pending" && (
+                      <span className="text-sm">
+                        {
+                          {
+                            not_registered: "Job未登録",
+                            registering: "Job登録確認中",
+                            registered: "Job登録済み・開始待ち",
+                            failed: "Job登録失敗",
+                          }[calculationRun.enqueue_state ?? "not_registered"]
+                        }
+                      </span>
+                    )}
+                    {calculationRun.delivery_retryable && (
+                      <PermissionGate resource="masters">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={deliveryBusy !== null}
+                          onClick={() => void retryDelivery(calculationRun.id)}
+                        >
+                          同じ履歴のJobを再登録
+                        </Button>
+                      </PermissionGate>
+                    )}
                     {calculationRun.monthly_apply_state && (
                       <span className="text-sm">
                         {
