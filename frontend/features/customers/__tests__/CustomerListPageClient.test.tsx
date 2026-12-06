@@ -788,7 +788,7 @@ describe("CustomerListPageClient", () => {
     });
 
     // 初期表示と登録後の再取得
-    expect(mocks.fetchCustomers).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(mocks.fetchCustomers).toHaveBeenCalledTimes(2));
   });
 
   it("顧客の登録に失敗すると、エラーを表示する", async () => {
