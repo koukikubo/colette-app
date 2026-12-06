@@ -39,6 +39,11 @@ class Api::V1::RestaurantMastersController < Api::V1::BaseController
   )
   rescue RestaurantMasters::IdempotentCreator::ConflictingRequestError => error
     render_error(message: error.message, status: :conflict, code: "idempotency_conflict")
+  rescue ActiveRecord::RecordNotFound
+    # 再送受付の照合後に席種が見つからなければ未保存が確定する。
+    render_error(message: "席種が利用できません。選択し直してください",
+      errors: { restaurant_master_type_id: [ "有効な席種を選択してください" ] },
+      status: :unprocessable_content, code: "seat_type_unavailable")
   end
 
   def update

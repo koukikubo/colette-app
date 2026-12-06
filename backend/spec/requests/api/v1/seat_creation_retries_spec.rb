@@ -35,4 +35,13 @@ RSpec.describe "席登録の再送", type: :request do
     expect { submit }.to raise_error("receipt failed").and change(RestaurantMaster, :count).by(0)
     expect(RestaurantMasterCreationRequest.count).to eq(0)
   end
+
+  it "画面表示後に席種が停止した場合は修正可能な項目エラーを返す" do
+    attributes
+    seat_type.update!(active: false)
+    expect { submit }.not_to change(RestaurantMaster, :count)
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.parsed_body["code"]).to eq("seat_type_unavailable")
+    expect(RestaurantMasterCreationRequest.count).to eq(0)
+  end
 end
