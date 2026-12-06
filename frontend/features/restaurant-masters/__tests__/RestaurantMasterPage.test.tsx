@@ -392,7 +392,7 @@ describe("RestaurantMasterMasterPage", () => {
     mocks.createRestaurantMaster.mockResolvedValue({
       status: "success",
       data: {
-        restaurant_master: {},
+        restaurant_master: { id: 1, code: "C01" },
       },
     });
 
