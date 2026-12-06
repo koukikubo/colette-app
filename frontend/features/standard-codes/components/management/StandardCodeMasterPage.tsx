@@ -19,6 +19,7 @@ import {
   createStandardCode,
   createStandardListCode,
   fetchStandardCodes,
+  fetchStandardCode,
   fetchStandardListCodes,
   updateStandardCode,
   updateStandardListCode,
@@ -38,6 +39,8 @@ import { StandardListCodeFormDialog } from "../Dialog/StandardListCodeFormDialog
 import { ApiClientError } from "@/lib/api/api-client";
 import { StandardCodeFormDialog } from "../Dialog/StandardCodeFormDialog";
 import { Button } from "@/components/ui/button";
+
+import { StandardCodeConflict } from "../Dialog/StandardCodeConflict";
 
 type ActiveFilter = "all" | "active" | "inactive";
 type DialogMode = "create" | "edit";
@@ -71,6 +74,14 @@ function filterStandardCodes(
 }
 
 export function StandardCodeMasterPage() {
+  const [codeConflict, setCodeConflict] = useState<{
+    latest: StandardCode;
+    input: StandardCodeFormValues;
+  } | null>(null);
+  const [itemConflict, setItemConflict] = useState<{
+    latest: StandardListCode;
+    input: StandardListCodeFormValues;
+  } | null>(null);
   const [usagePlaces, setUsagePlaces] = useState<StandardCodeUsagePlace[]>([]);
   const [standardCodes, setStandardCodes] = useState<StandardCode[]>([]);
   const [standardListCodes, setStandardListCodes] = useState<
@@ -334,6 +345,7 @@ export function StandardCodeMasterPage() {
 
   const openEditStandardCodeDialog = useCallback(
     (standardCode: StandardCode) => {
+      setCodeConflict(null);
       setEditingStandardCode(standardCode);
       setStandardCodeDialogMode("edit");
       setStandardCodeDialogOpen(true);
@@ -352,6 +364,7 @@ export function StandardCodeMasterPage() {
 
   const openEditStandardListCodeDialog = useCallback(
     (standardListCode: StandardListCode) => {
+      setItemConflict(null);
       setEditingStandardListCode(standardListCode);
       setStandardListCodeDialogMode("edit");
       setStandardListCodeDialogOpen(true);
@@ -370,7 +383,12 @@ export function StandardCodeMasterPage() {
         } else {
           if (!editingStandardCode) return;
 
-          await updateStandardCode(editingStandardCode.id, values);
+          if (editingStandardCode.lock_version === undefined)
+            throw new Error("版を再取得してください");
+          await updateStandardCode(editingStandardCode.id, {
+            ...values,
+            lock_version: editingStandardCode.lock_version,
+          });
         }
 
         setStandardCodeDialogOpen(false);
@@ -379,6 +397,20 @@ export function StandardCodeMasterPage() {
         await handleReloadStandardCodes();
       } catch (error) {
         if (error instanceof ApiClientError) {
+          if (error.status === 409 && editingStandardCode) {
+            try {
+              const response = await fetchStandardCode(editingStandardCode.id);
+              setCodeConflict({
+                latest: response.data.standard_master,
+                input: values,
+              });
+            } catch {
+              setStandardCodeSubmitError(
+                "競合後の再取得に失敗しました。入力を保持したまま再試行してください。",
+              );
+              return;
+            }
+          }
           setStandardCodeSubmitError(
             error.errorMessages.length > 0
               ? error.errorMessages.join("、")
@@ -409,11 +441,13 @@ export function StandardCodeMasterPage() {
           await createStandardListCode(selectedStandardCode.id, values);
         } else {
           if (!editingStandardListCode) return;
+          if (editingStandardListCode.lock_version === undefined)
+            throw new Error("版を再取得してください");
 
           await updateStandardListCode(
             selectedStandardCode.id,
             editingStandardListCode.id,
-            values,
+            { ...values, lock_version: editingStandardListCode.lock_version! },
           );
         }
 
@@ -425,6 +459,22 @@ export function StandardCodeMasterPage() {
         await handleReloadStandardListCodes();
       } catch (error) {
         if (error instanceof ApiClientError) {
+          if (error.status === 409 && editingStandardListCode) {
+            try {
+              const response = await fetchStandardListCodes(
+                selectedStandardCode.id,
+              );
+              const latest = response.data.standard_list_masters.find(
+                (item) => item.id === editingStandardListCode.id,
+              );
+              if (latest) setItemConflict({ latest, input: values });
+            } catch {
+              setStandardListCodeSubmitError(
+                "競合後の再取得に失敗しました。入力を保持したまま再試行してください。",
+              );
+              return;
+            }
+          }
           setStandardListCodeSubmitError(
             error.errorMessages.length > 0
               ? error.errorMessages.join("、")
@@ -724,6 +774,19 @@ export function StandardCodeMasterPage() {
           usagePlaces={usagePlaces}
           isSubmitting={isSubmitting}
           errorMessage={standardCodeSubmitError}
+          conflict={
+            codeConflict && (
+              <StandardCodeConflict
+                input={codeConflict.input}
+                latest={{ ...codeConflict.latest }}
+                onAccept={() => {
+                  setEditingStandardCode(codeConflict.latest);
+                  setCodeConflict(null);
+                  setStandardCodeSubmitError(null);
+                }}
+              />
+            )
+          }
           onOpenChange={(open) => {
             setStandardCodeDialogOpen(open);
 
@@ -744,6 +807,19 @@ export function StandardCodeMasterPage() {
           standardListCode={editingStandardListCode}
           isSubmitting={isSubmitting}
           errorMessage={standardListCodeSubmitError}
+          conflict={
+            itemConflict && (
+              <StandardCodeConflict
+                input={itemConflict.input}
+                latest={{ ...itemConflict.latest }}
+                onAccept={() => {
+                  setEditingStandardListCode(itemConflict.latest);
+                  setItemConflict(null);
+                  setStandardListCodeSubmitError(null);
+                }}
+              />
+            )
+          }
           onOpenChange={(open) => {
             setStandardListCodeDialogOpen(open);
 

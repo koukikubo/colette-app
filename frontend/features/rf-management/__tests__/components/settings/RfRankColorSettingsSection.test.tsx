@@ -33,6 +33,7 @@ const rfRankMasterResponse = {
         items: [
           {
             id: 31,
+            lock_version: 0,
             display_code: "00031",
             label: "Aランク",
             description: null,
@@ -43,6 +44,7 @@ const rfRankMasterResponse = {
           },
           {
             id: 32,
+            lock_version: 0,
             display_code: "00032",
             label: "Bランク",
             description: null,
@@ -65,7 +67,7 @@ describe("RfRankColorSettingsSection", () => {
     });
     mocks.fetchStandardCodes.mockResolvedValue(rfRankMasterResponse);
     mocks.updateStandardListCode.mockResolvedValue({
-      data: { standard_list_master: {} },
+      data: { standard_list_master: { lock_version: 1 } },
     });
   });
 
@@ -90,6 +92,7 @@ describe("RfRankColorSettingsSection", () => {
 
     await waitFor(() => {
       expect(mocks.updateStandardListCode).toHaveBeenCalledWith(7, 31, {
+        lock_version: 0,
         display_color: "#123456",
       });
     });
@@ -141,6 +144,7 @@ describe("RfRankColorSettingsSection", () => {
 
     await waitFor(() => {
       expect(mocks.updateStandardListCode).toHaveBeenCalledWith(7, 31, {
+        lock_version: 0,
         display_color: "#059669",
       });
     });
@@ -156,6 +160,7 @@ describe("RfRankColorSettingsSection", () => {
 
     updatedResponse.data.standard_masters[0].items.push({
       id: 33,
+      lock_version: 0,
       display_code: "00033",
       label: "Sランク",
       description: null,

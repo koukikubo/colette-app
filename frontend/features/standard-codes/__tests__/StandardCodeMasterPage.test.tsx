@@ -31,6 +31,7 @@ describe("StandardCodeMasterPage", () => {
         standard_masters: [
           {
             id: 1,
+            lock_version: 0,
             system_key: "reservation_status",
             display_code: "RESERVATION_STATUS",
             name: "予約状態",
@@ -48,6 +49,7 @@ describe("StandardCodeMasterPage", () => {
         standard_list_masters: [
           {
             id: 9,
+            lock_version: 0,
             display_code: "00009",
             label: "予約確定",
             description: "予約受付が完了している状態",
@@ -56,6 +58,7 @@ describe("StandardCodeMasterPage", () => {
           },
           {
             id: 10,
+            lock_version: 0,
             display_code: "00010",
             label: "来店済み",
             description: "お客様が来店して着席している状態",
@@ -64,6 +67,7 @@ describe("StandardCodeMasterPage", () => {
           },
           {
             id: 11,
+            lock_version: 0,
             display_code: "00011",
             label: "対応完了",
             description: "来店対応が完了している状態",
@@ -72,6 +76,7 @@ describe("StandardCodeMasterPage", () => {
           },
           {
             id: 12,
+            lock_version: 0,
             display_code: "00012",
             label: "取消",
             description: "予約が取り消された状態",
@@ -101,6 +106,7 @@ describe("StandardCodeMasterPage", () => {
         standard_masters: [
           {
             id: 1,
+            lock_version: 0,
             system_key: "reservation_status",
             display_code: "RESERVATION_STATUS",
             name: "予約状態",
@@ -110,7 +116,9 @@ describe("StandardCodeMasterPage", () => {
           },
           {
             id: 2,
+            lock_version: 0,
             system_key: "visit_purpose",
+
             display_code: "VISIT_PURPOSE",
             name: "来店目的",
             description: "来店目的を管理します",
@@ -153,6 +161,7 @@ describe("StandardCodeMasterPage", () => {
         standard_masters: [
           {
             id: 1,
+            lock_version: 0,
             system_key: "reservation_status",
             display_code: "RESERVATION_STATUS",
             name: "予約状態",
@@ -162,7 +171,9 @@ describe("StandardCodeMasterPage", () => {
           },
           {
             id: 2,
+            lock_version: 0,
             system_key: "old_status",
+
             display_code: "OLD_STATUS",
             name: "仮予約",
             description: "現在は使用していません",
@@ -205,6 +216,7 @@ describe("StandardCodeMasterPage", () => {
         standard_masters: [
           {
             id: 1,
+            lock_version: 0,
             system_key: "reservation_status",
             display_code: "RESERVATION_STATUS",
             name: "予約状態",
@@ -214,7 +226,9 @@ describe("StandardCodeMasterPage", () => {
           },
           {
             id: 2,
+            lock_version: 0,
             system_key: "visit_purpose",
+
             display_code: "VISIT_PURPOSE",
             name: "来店目的",
             description: "来店目的を管理します",
@@ -232,6 +246,7 @@ describe("StandardCodeMasterPage", () => {
           standard_list_masters: [
             {
               id: 10,
+              lock_version: 0,
               display_code: "CONFIRMED",
               label: "予約確定",
               description: "確定した予約",
@@ -247,6 +262,7 @@ describe("StandardCodeMasterPage", () => {
           standard_list_masters: [
             {
               id: 20,
+              lock_version: 0,
               display_code: "DINNER",
               label: "会食",
               description: "会食目的の来店",
@@ -280,6 +296,7 @@ describe("StandardCodeMasterPage", () => {
         standard_masters: [
           {
             id: 1,
+            lock_version: 0,
             system_key: "reservation_status",
             display_code: "RESERVATION_STATUS",
             name: "予約状態",
@@ -298,6 +315,7 @@ describe("StandardCodeMasterPage", () => {
         standard_list_masters: [
           {
             id: 9,
+            lock_version: 0,
             display_code: "00009",
             label: "予約確定",
             description: "予約受付が完了している状態",
@@ -306,6 +324,7 @@ describe("StandardCodeMasterPage", () => {
           },
           {
             id: 10,
+            lock_version: 0,
             display_code: "00010",
             label: "来店済み",
             description: "お客様が来店して着席している状態",
@@ -340,6 +359,7 @@ describe("StandardCodeMasterPage", () => {
         standard_masters: [
           {
             id: 1,
+            lock_version: 0,
             system_key: "reservation_status",
             display_code: "RESERVATION_STATUS",
             name: "予約状態",
@@ -357,6 +377,7 @@ describe("StandardCodeMasterPage", () => {
         standard_list_masters: [
           {
             id: 9,
+            lock_version: 0,
             display_code: "00009",
             label: "予約確定",
             description: "予約受付が完了している状態",
@@ -365,6 +386,7 @@ describe("StandardCodeMasterPage", () => {
           },
           {
             id: 12,
+            lock_version: 0,
             display_code: "00012",
             label: "仮予約",
             description: "現在は使用していません",
@@ -411,6 +433,7 @@ describe("StandardCodeMasterPage", () => {
         standard_masters: [
           {
             id: 1,
+            lock_version: 0,
             system_key: "reservation_status",
             display_code: "RESERVATION_STATUS",
             name: "予約状態",
@@ -442,7 +465,9 @@ describe("StandardCodeMasterPage", () => {
           standard_masters: [
             {
               id: 1,
+              lock_version: 0,
               system_key: "reservation_status",
+
               display_code: "RESERVATION_STATUS",
               name: "予約状態",
               description: "予約状態を管理します",
@@ -486,6 +511,7 @@ describe("StandardCodeMasterPage", () => {
         standard_masters: [
           {
             id: 1,
+            lock_version: 0,
             system_key: "reservation_status",
             display_code: "RESERVATION_STATUS",
             name: "予約状態",
@@ -505,6 +531,7 @@ describe("StandardCodeMasterPage", () => {
           standard_list_masters: [
             {
               id: 9,
+              lock_version: 0,
               display_code: "00009",
               label: "予約確定",
               description: "予約受付が完了している状態",
@@ -544,6 +571,7 @@ describe("StandardCodeMasterPage", () => {
         standard_masters: [
           {
             id: 1,
+            lock_version: 0,
             system_key: "reservation_status",
             display_code: "RESERVATION_STATUS",
             name: "予約状態",
@@ -589,6 +617,7 @@ describe("StandardCodeMasterPage", () => {
         standard_masters: [
           {
             id: 1,
+            lock_version: 0,
             system_key: "reservation_status",
             display_code: "RESERVATION_STATUS",
             name: "予約状態",
@@ -682,6 +711,7 @@ describe("StandardCodeMasterPage", () => {
         standard_masters: [
           {
             id: 1,
+            lock_version: 0,
             system_key: "reservation_status",
             display_code: "RESERVATION_STATUS",
             name: "予約状態",
@@ -761,6 +791,7 @@ describe("StandardCodeMasterPage", () => {
         standard_masters: [
           {
             id: 1,
+            lock_version: 0,
             system_key: "reservation_status",
             display_code: "RESERVATION_STATUS",
             name: "予約状態",
@@ -828,6 +859,7 @@ describe("StandardCodeMasterPage", () => {
 
     await waitFor(() => {
       expect(mocks.updateStandardCode).toHaveBeenCalledWith(1, {
+        lock_version: 0,
         usage_place_id: null,
         input_type: "single",
         input_group: null,
@@ -848,6 +880,7 @@ describe("StandardCodeMasterPage", () => {
         standard_masters: [
           {
             id: 1,
+            lock_version: 0,
             system_key: "reservation_status",
             display_code: "RESERVATION_STATUS",
             name: "予約状態",
@@ -938,6 +971,7 @@ describe("StandardCodeMasterPage", () => {
         standard_masters: [
           {
             id: 1,
+            lock_version: 0,
             system_key: "reservation_status",
             display_code: "RESERVATION_STATUS",
             name: "予約状態",
@@ -1014,6 +1048,7 @@ describe("StandardCodeMasterPage", () => {
         standard_masters: [
           {
             id: 1,
+            lock_version: 0,
             system_key: "reservation_status",
             display_code: "RESERVATION_STATUS",
             name: "予約状態",
@@ -1031,6 +1066,7 @@ describe("StandardCodeMasterPage", () => {
         standard_list_masters: [
           {
             id: 9,
+            lock_version: 0,
             display_code: "00009",
             label: "予約確定",
             description: "予約受付が完了している状態",
@@ -1091,6 +1127,7 @@ describe("StandardCodeMasterPage", () => {
 
     await waitFor(() => {
       expect(mocks.updateStandardListCode).toHaveBeenCalledWith(1, 9, {
+        lock_version: 0,
         label: "予約受付済み",
         description: "予約受付が完了している状態",
         active: true,
