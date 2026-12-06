@@ -103,7 +103,7 @@ export function useMutationDraftGuard(
         return;
       }
       leaving.current = true;
-      // 下に積まれた親ガードへ次のpopを委譲し、同一URLで停止しない。
+      // 次のpopは下に積まれた親ガードが担当する。同一URLで停止させない。
       unregister.current?.();
       unregister.current = null;
       window.history.back();

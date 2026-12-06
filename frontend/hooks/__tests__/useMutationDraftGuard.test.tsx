@@ -80,3 +80,17 @@ it("ダイアログでBackを中止しても親の後続編集を保護する", 
   window.dispatchEvent(unload);
   expect(unload.defaultPrevented).toBe(true);
 });
+
+it("子のBack承認後は親の保護履歴も読み飛ばして元のページへ戻る", () => {
+  const parent = renderHook(({ dirty }) => useCustomerDetailDraftGuard(dirty), {
+    initialProps: { dirty: true },
+  });
+  parent.rerender({ dirty: false });
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const back = vi.spyOn(history, "back").mockImplementation(() => {});
+  renderHook(() => useMutationDraftGuard(true, false, { dialog: true }));
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  expect(back).toHaveBeenCalledTimes(1);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  expect(back).toHaveBeenCalledTimes(2);
+});
