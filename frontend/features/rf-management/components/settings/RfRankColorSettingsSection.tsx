@@ -274,7 +274,7 @@ export function RfRankColorSettingsSection({
                         rank.id === conflict.latest.id
                           ? {
                               ...conflict.latest,
-                              display_color: conflict.input.display_color,
+                              display_color: rank.display_color,
                             }
                           : rank,
                       ),

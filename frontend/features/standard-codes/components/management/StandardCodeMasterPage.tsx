@@ -339,6 +339,8 @@ export function StandardCodeMasterPage() {
 
   const openCreateStandardCodeDialog = useCallback(() => {
     setEditingStandardCode(null);
+    setCodeConflict(null);
+    setStandardCodeSubmitError(null);
     setStandardCodeDialogMode("create");
     setStandardCodeDialogOpen(true);
   }, []);
@@ -357,6 +359,7 @@ export function StandardCodeMasterPage() {
     if (!selectedStandardCode) return;
 
     setEditingStandardListCode(null);
+    setItemConflict(null);
     setStandardListCodeDialogMode("create");
     setStandardListCodeSubmitError(null);
     setStandardListCodeDialogOpen(true);
@@ -792,6 +795,7 @@ export function StandardCodeMasterPage() {
 
             if (!open) {
               setEditingStandardCode(null);
+              setCodeConflict(null);
             }
           }}
           onSubmit={handleSubmitStandardCode}
@@ -825,6 +829,7 @@ export function StandardCodeMasterPage() {
 
             if (!open) {
               setEditingStandardListCode(null);
+              setItemConflict(null);
             }
           }}
           onSubmit={handleSubmitStandardListCode}
