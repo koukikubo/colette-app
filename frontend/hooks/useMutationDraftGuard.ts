@@ -102,6 +102,9 @@ export function useMutationDraftGuard(
         return;
       }
       leaving.current = true;
+      // 次のpopは下に積まれた親ガードが担当する。同一URLで停止させない。
+      unregister.current?.();
+      unregister.current = null;
       window.history.back();
     };
     window.addEventListener("beforeunload", unload);
