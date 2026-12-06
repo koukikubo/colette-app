@@ -672,7 +672,7 @@ test("RF人数・セルから固定履歴の内訳と予約履歴へ進み条件
   const addedIds: number[] = [];
   for (const index of [1, 2]) {
     const created = await page.request.post("/api/v1/customers", {
-      headers: { "X-CSRF-Token": csrf },
+      headers: { "X-CSRF-Token": csrf, "Idempotency-Key": crypto.randomUUID() },
       data: {
         customer: {
           customer_kind: "individual",
