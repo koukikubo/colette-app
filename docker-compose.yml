@@ -20,8 +20,7 @@ services:
       - frontend_next:/frontend/.next
     ports:
       - "3010:3000"
-    command: sh -c "pnpm install --frozen-lockfile --store-dir /pnpm/store &&
-      exec pnpm run dev --hostname 0.0.0.0"
+    command: sh scripts/dev-start.sh
 
   backend:
     image: colette-backend-dev:ruby3.4.13
@@ -43,11 +42,9 @@ services:
       db:
         condition: service_healthy
 
-    command: >
-      sh -c "rm -f tmp/pids/server.pid &&
-              (bundle check || bundle install) &&
-              bin/rails db:prepare &&
-              exec bin/rails server -b 0.0.0.0"
+    environment:
+      RAILS_LOG_TO_STDOUT: "1"
+    command: sh bin/dev-start
   db:
     # PostgreSQL本体は維持し、gosuの依存脆弱性に対応したイメージを使う。
     image: colette-postgres:17.12-gosu1.20

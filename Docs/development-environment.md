@@ -1,5 +1,25 @@
 # 開発環境と検証コマンド
 
+## 通常起動と環境準備の分離（#272）
+
+通常起動は `bash scripts/dev.sh up`。依存導入・DB準備・seed・migrationは起動時に実行しない。Ruby/Node/pnpm不一致や依存不足は停止して準備方法を表示する。
+
+- イメージ更新：`bash scripts/dev.sh build`（Ruby/Nodeは設定・CIと一致させる。backendはlibvipsも導入）
+- 依存の明示導入：`bash scripts/dev.sh install`。既存のbundle・pnpm store volumeを利用し、削除しない。
+- DBサービスだけ起動：`docker compose up -d db`
+- 開発DBの更新：接続先とバックアップを確認してから `COLETTE_CONFIRM_DEV_MIGRATION=1 bash scripts/dev.sh migrate`。新規DB作成やseedはこの操作に含めない。
+- 専用test DBの準備は接続先を確認した上で `docker compose run --rm --no-deps -e RAILS_ENV=test backend bundle exec rails db:prepare` を明示実行する。
+
+`python3 scripts/diagnose-dev.py` はGit読込・主要ファイル・Compose設定・コンテナのバージョン/共有ライブラリを各10秒で確認する。タイムアウトは環境障害として扱い、テスト成功/失敗と区別する。秘密情報や接続URLは出力しない。
+
+2026-12-06の調査では `backend/log/test.log` にmacOSの `compressed,dataless` 属性を確認し、同じbind mountへのログ出力で `Resource deadlock avoided` を観測した。ファイルプロバイダーからの実体読込との関連が疑われるが、OSの根本原因・Git破損は未確定。自動的なファイル削除・reset/clean・OS設定変更は行わない。必要ならユーザー変更をバックアップし、ローカル実体を保持する作業場所へ移すことを別途検討する。
+
+ComposeのRailsログは `RAILS_LOG_TO_STDOUT=1` でコンテナ出力へ送る。既存の個人情報フィルターを維持し、ログファイルの再読込待ちを避ける。test検証でも同じ環境変数を明示できる。未指定時のファイル出力は維持する。
+
+Rackの2026-12公開multipart脆弱性3件は、修正版3.2.9以上の3.2系を使用する。公式根拠：[Rack advisory](https://github.com/rack/rack/security/advisories/GHSA-58mf-c3jj-277p)。通常CIの依存監査と、本番配置先の受入（#273）は別々に判定する。
+
+参考：[Docker Compose run](https://docs.docker.com/reference/cli/docker/compose/run/)、[Rails logger設定](https://guides.rubyonrails.org/configuring.html#rails-general-configuration)。
+
 環境の具体値は .github/workflows/ci.yml、docker-compose.yml、各package.json/lockfile、backend/.ruby-versionを参照する。変更時には相互の一致を確認する。
 
 ## pnpmの導入

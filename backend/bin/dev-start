@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+# 通常起動は依存導入やDB変更を行わない。準備不足を明示して停止する。
+expected="$(tr -d '\n' < .ruby-version)"
+actual="$(ruby -e 'print RUBY_VERSION')"
+if [ "$actual" != "$expected" ]; then
+  echo "Ruby $expected required; found $actual. Rebuild the development image." >&2
+  exit 1
+fi
+if ! bundle check >/dev/null; then
+  echo "Dependencies are missing. Run bash scripts/dev.sh install from the repository root." >&2
+  exit 1
+fi
+rm -f tmp/pids/server.pid
+exec bin/rails server -b 0.0.0.0
