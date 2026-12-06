@@ -34,7 +34,7 @@ services:
 
     volumes:
       - ./backend:/backend
-      - backend_bundle:/usr/local/bundle
+      - backend_ruby3413_bundle:/usr/local/bundle
 
     ports:
       - "3011:3000"
@@ -79,3 +79,5 @@ volumes:
   frontend_pnpm_store:
   frontend_next:
   backend_bundle:
+  # 旧amd64の拡張をarm64のRubyへ混在させず、旧volumeは復旧用に保持する。
+  backend_ruby3413_bundle:

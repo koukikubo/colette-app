@@ -16,6 +16,8 @@
 
 ComposeのRailsログは `RAILS_LOG_TO_STDOUT=1` でコンテナ出力へ送る。既存の個人情報フィルターを維持し、ログファイルの再読込待ちを避ける。test検証でも同じ環境変数を明示できる。未指定時のファイル出力は維持する。
 
+この端末では旧Rubyコンテナがamd64、新しい3.4.13イメージがarm64であることを実測した。ネイティブgemを混在させないため、backendは新しい`backend_ruby3413_bundle`へ明示インストールする。旧`backend_bundle`は削除せず保持する。以後は同じvolumeを再利用し、単なる起動で再導入しない。DB volumeは変更しない。
+
 Rackの2026-12公開multipart脆弱性3件は、修正版3.2.9以上の3.2系を使用する。公式根拠：[Rack advisory](https://github.com/rack/rack/security/advisories/GHSA-58mf-c3jj-277p)。通常CIの依存監査と、本番配置先の受入（#273）は別々に判定する。
 
 参考：[Docker Compose run](https://docs.docker.com/reference/cli/docker/compose/run/)、[Rails logger設定](https://guides.rubyonrails.org/configuring.html#rails-general-configuration)。
