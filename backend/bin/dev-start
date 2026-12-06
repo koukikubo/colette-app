@@ -7,7 +7,7 @@ if [ "$actual" != "$expected" ]; then
   echo "Ruby $expected required; found $actual. Rebuild the development image." >&2
   exit 1
 fi
-if ! bundle check >/dev/null; then
+if ! BUNDLE_FROZEN=true bundle check >/dev/null; then
   echo "Dependencies are missing. Run bash scripts/dev.sh install from the repository root." >&2
   exit 1
 fi
