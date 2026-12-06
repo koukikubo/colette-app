@@ -14,11 +14,12 @@ RSpec.describe "開発DB migrationの接続ガード" do
     original ? ENV["COLETTE_CONFIRM_DEV_MIGRATION"] = original : ENV.delete("COLETTE_CONFIRM_DEV_MIGRATION")
   end
   before do
+    allow(ActiveRecord::Tasks::DatabaseTasks).to receive(:dump_schema)
     allow(Rails).to receive(:env).and_return("development".inquiry)
     allow(ActiveRecord::Base).to receive(:connection_db_config).and_return(double(configuration_hash: configuration))
     allow(ActiveRecord::Base).to receive(:connection).and_return(connection)
     allow(ActiveRecord::Base).to receive(:connection_pool).and_return(double(migration_context: context))
-    allow(Addrinfo).to receive(:getaddrinfo).with("db", 5432, nil, :STREAM).and_return([double(ip_address: "172.20.0.2")])
+    allow(Addrinfo).to receive(:getaddrinfo).with("db", 5432, nil, :STREAM).and_return([ double(ip_address: "172.20.0.2") ])
   end
   def execute
     load Rails.root.join("bin/migrate-development.rb")
@@ -40,7 +41,8 @@ RSpec.describe "開発DB migrationの接続ガード" do
     expect { execute }.to raise_error(SystemExit)
   end
   it "確認済みのCompose開発DBだけを同じプロセスで更新する" do
-    expect(context).to receive(:migrate).once
+    expect(context).to receive(:migrate).once.ordered
+    expect(ActiveRecord::Tasks::DatabaseTasks).to receive(:dump_schema).once.ordered
     execute
   end
 end
