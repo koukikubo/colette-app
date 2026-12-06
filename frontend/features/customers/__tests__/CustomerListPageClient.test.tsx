@@ -713,7 +713,7 @@ describe("CustomerListPageClient", () => {
     mocks.createCustomer.mockResolvedValue({
       status: "success",
       data: {
-        customer: {},
+        customer: { id: 1 },
       },
     });
 
