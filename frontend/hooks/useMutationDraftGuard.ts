@@ -56,8 +56,8 @@ export function useMutationDraftGuard(
       cleaning.current = false;
       const action = afterCleanup.current;
       afterCleanup.current = null;
-      if (action) action();
-      else ensureHistoryEntry();
+      ensureHistoryEntry();
+      action?.();
     });
   }
   const syncHistory = useRef({ ensureHistoryEntry, cleanupHistory });
@@ -133,6 +133,13 @@ export function useMutationDraftGuard(
         destination.search === window.location.search
       )
         return;
+      if (cleaning.current) {
+        // 同一URLのBackが到着する前にreplace/pushすると遷移を巻き戻すため、完了後にリンクを再開する。
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        afterCleanup.current = () => anchor.click();
+        return;
+      }
       if (!allow.current()) {
         event.preventDefault();
         event.stopImmediatePropagation();

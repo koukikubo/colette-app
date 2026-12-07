@@ -67,7 +67,7 @@ test("予約ルーティングの直接表示と空き枠", async ({ page }) => 
   ).toBeVisible();
   await expect(page.getByLabel(/^予約者名/)).toHaveValue("入力保全E2E");
   page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.goBack();
   await expect(page).toHaveURL(/\/reservations$/);
 
   await page.reload();
@@ -81,6 +81,8 @@ test("予約ルーティングの直接表示と空き枠", async ({ page }) => 
   await expect(
     page.getByRole("checkbox", { name: /E2Eカウンター/ }),
   ).toBeChecked();
+  await page.getByLabel(/^予約者名/).fill("閉じる操作の保全");
+  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page).toHaveURL(/\/reservations$/);
 

@@ -155,3 +155,31 @@ it("StrictModeで結果不明のガードが再設定されてもBackを拒否�
   expect(forward).toHaveBeenCalledTimes(1);
   expect(back).not.toHaveBeenCalled();
 });
+
+it("確定後の履歴解消中にクリックしたリンクは解消後に一度だけ再開する", async () => {
+  window.history.replaceState({}, "", "/reservations/detail/1");
+  vi.spyOn(history, "back").mockImplementation(() => {});
+  const view = renderHook(
+    ({ pending }) =>
+      useMutationDraftGuard(false, pending, { cleanupWhenSettled: true }),
+    { initialProps: { pending: true } },
+  );
+  view.rerender({ pending: false });
+  const link = document.createElement("a");
+  link.href = "/reservations/edit/1";
+  const navigate = vi.fn();
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    navigate();
+  });
+  document.body.append(link);
+  const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+  link.dispatchEvent(click);
+  expect(click.defaultPrevented).toBe(true);
+  expect(navigate).not.toHaveBeenCalled();
+  window.history.replaceState({}, "", "/reservations/detail/1");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(navigate).toHaveBeenCalledTimes(1);
+  link.remove();
+});
