@@ -190,6 +190,11 @@ export function RfCalculationHistorySection({
         </CardHeader>
 
         <CardContent className="p-0">
+          {deliveryMessage && (
+            <p role="status" className="p-3">
+              {deliveryMessage}
+            </p>
+          )}
           {calculationRuns.length === 0 ? (
             <div className="flex min-h-40 items-center justify-center p-6">
               <p className="text-sm text-muted-foreground">

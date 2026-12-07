@@ -67,5 +67,4 @@ RSpec.describe "RF計算のJob配送復旧" do
     expect(run.reload.completed_at).to eq(completed_at)
     expect(RfCalculationRun.count).to eq(1)
   end
-
 end

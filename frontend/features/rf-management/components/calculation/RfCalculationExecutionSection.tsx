@@ -73,6 +73,7 @@ function RfCalculationExecutionForm({
     key: string;
     input: { rf_rule_set_id: number; base_date: string };
   } | null>(restored);
+  const [pendingInput, setPendingInput] = useState(restored?.input ?? null);
   const [uncertain, setUncertain] = useState(!!restored);
   const [baseDate, setBaseDate] = useState(
     () => restored?.input.base_date ?? todayDate(),
@@ -134,6 +135,7 @@ function RfCalculationExecutionForm({
         input: { rf_rule_set_id: publishedRuleSet!.id, base_date: baseDate },
       };
     remember(operation.current);
+    setPendingInput(operation.current.input);
     setIsSubmitting(true);
     setSubmitErrorMessage(null);
     setSuccessMessage(null);
@@ -154,10 +156,11 @@ function RfCalculationExecutionForm({
       );
       onCalculationCompleted?.();
     } catch (error) {
+      // 結果不明後のCSRF等の事前拒否では、元の保存結果が判明しない。
       const definitive =
         error instanceof ApiClientError &&
-        ([400, 404, 409, 422].includes(error.status) ||
-          (!uncertain && [401, 403].includes(error.status)));
+        !uncertain &&
+        [400, 401, 403, 404, 409, 422].includes(error.status);
       setUncertain(!definitive);
       if (definitive) {
         operation.current = null;
@@ -206,8 +209,7 @@ function RfCalculationExecutionForm({
           {uncertain && (
             <p role="status">
               前回の計算開始が未確認です（ルールID{" "}
-              {operation.current?.input.rf_rule_set_id} ／ 基準日{" "}
-              {operation.current?.input.base_date}
+              {pendingInput?.rf_rule_set_id} ／ 基準日 {pendingInput?.base_date}
               ）。同じ操作を再試行してください。
             </p>
           )}
