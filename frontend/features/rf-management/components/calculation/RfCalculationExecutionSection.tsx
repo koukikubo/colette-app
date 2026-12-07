@@ -62,12 +62,20 @@ function RfCalculationExecutionForm({
   const { staff } = useAuth();
   const isOwner = staff?.staff_master.role_code === "owner";
 
+  const [settingsRecovery, setSettingsRecovery] = useState(0);
   const {
     settings,
     isLoading,
     errorMessage: settingsErrorMessage,
-  } = useRfSettings(reloadKey);
+  } = useRfSettings(reloadKey + settingsRecovery);
 
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [restored] = useState(() => readOperation(staffId));
   const operation = useRef<{
     key: string;
@@ -79,7 +87,7 @@ function RfCalculationExecutionForm({
     () => restored?.input.base_date ?? todayDate(),
   );
   // 結果不明のキーを保持し、再読み込みでも自動送信せず明示再試行へ戻す。
-  function remember(value: StartOperation | null) {
+  function remember(value: StartOperation | null, completedKey?: string) {
     if (!staffId) return;
     try {
       if (value)
@@ -87,7 +95,8 @@ function RfCalculationExecutionForm({
           `colette:rf-start:v1:${staffId}`,
           JSON.stringify(value),
         );
-      else sessionStorage.removeItem(`colette:rf-start:v1:${staffId}`);
+      else if (completedKey && readOperation(staffId)?.key === completedKey)
+        sessionStorage.removeItem(`colette:rf-start:v1:${staffId}`);
     } catch {
       /* メモリ内のキーは保持する。 */
     }
@@ -134,19 +143,21 @@ function RfCalculationExecutionForm({
         key: crypto.randomUUID(),
         input: { rf_rule_set_id: publishedRuleSet!.id, base_date: baseDate },
       };
-    remember(operation.current);
-    setPendingInput(operation.current.input);
+    const currentOperation = operation.current;
+    remember(currentOperation);
+    setPendingInput(currentOperation.input);
     setIsSubmitting(true);
     setSubmitErrorMessage(null);
     setSuccessMessage(null);
 
     try {
       const response = await createRfCalculationRun(
-        operation.current.input,
-        operation.current.key,
+        currentOperation.input,
+        currentOperation.key,
       );
+      if (!mounted.current) return;
       operation.current = null;
-      remember(null);
+      remember(null, currentOperation.key);
       setUncertain(false);
 
       setSuccessMessage(
@@ -156,6 +167,7 @@ function RfCalculationExecutionForm({
       );
       onCalculationCompleted?.();
     } catch (error) {
+      if (!mounted.current) return;
       // 結果不明後のCSRF等の事前拒否では、元の保存結果が判明しない。
       const definitive =
         error instanceof ApiClientError &&
@@ -164,8 +176,13 @@ function RfCalculationExecutionForm({
             [400, 401, 403, 404, 409, 422].includes(error.status)));
       setUncertain(!definitive);
       if (definitive) {
+        if (
+          error instanceof ApiClientError &&
+          error.code === "rf_calculation_rejected"
+        )
+          setSettingsRecovery((value) => value + 1);
         operation.current = null;
-        remember(null);
+        remember(null, currentOperation.key);
       }
       setSubmitErrorMessage(
         definitive
@@ -173,7 +190,7 @@ function RfCalculationExecutionForm({
           : "計算開始の結果を確認できません。同じ条件・送信キーで再試行してください。履歴からも確認できます。",
       );
     } finally {
-      setIsSubmitting(false);
+      if (mounted.current) setIsSubmitting(false);
     }
   }
 
