@@ -148,10 +148,20 @@ function EditReservationFormContent({
         router.replace(`/reservations/detail/${reservation.id}`),
       );
     } catch (error) {
+      // 通信例外でも確認画面を閉じ、保持した本文の明示再試行へ戻す。
+      setConfirmOpen(false);
+      // CSRF等の事前422は保存結果を確定しない。版競合は最新比較へ、項目検証は再編集へ戻す。
+      const definitiveRejection =
+        error instanceof ApiClientError &&
+        (error.status === 409 ||
+          (error.status === 422 &&
+            ((!Array.isArray(error.errors) &&
+              Object.keys(error.errors).length > 0) ||
+              error.code === "customer_reservation_overlap")));
       const ambiguous =
         !(error instanceof ApiClientError) ||
         error.status >= 500 ||
-        (uncertain && [401, 403].includes(error.status));
+        (uncertain && !definitiveRejection);
       setUncertain(ambiguous);
       if (!ambiguous) attempt.current = null;
       if (error instanceof ApiClientError) {
