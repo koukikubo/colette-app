@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_040000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_053000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gist"
   enable_extension "pg_catalog.plpgsql"
@@ -229,6 +229,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_040000) do
     t.exclusion_constraint "customer_id WITH =, tsrange(starts_at, ends_at, '[)'::text) WITH &&", where: "(customer_id IS NOT NULL) AND (canceled_at IS NULL)", using: :gist, name: "exclude_active_customer_reservation_overlaps"
   end
 
+  create_table "restaurant_master_creation_requests", force: :cascade do |t|
+    t.bigint "staff_id", null: false
+    t.bigint "restaurant_master_id", null: false
+    t.string "key_digest", null: false
+    t.string "request_digest", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["restaurant_master_id"], name: "idx_on_restaurant_master_id_78e902f89b"
+    t.index ["staff_id", "key_digest"], name: "idx_seat_creation_staff_key", unique: true
+    t.index ["staff_id"], name: "index_restaurant_master_creation_requests_on_staff_id"
+  end
+
   create_table "restaurant_masters", force: :cascade do |t|
     t.boolean "active", default: true, null: false
     t.integer "capacity", null: false
@@ -255,6 +267,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_040000) do
   end
 
   create_table "rf_calculation_runs", force: :cascade do |t|
+    t.string "start_request_digest"
+    t.string "enqueue_state", default: "not_registered", null: false
+    t.datetime "enqueue_attempted_at"
+    t.datetime "enqueued_at"
+    t.string "enqueue_error"
+    t.integer "enqueue_attempts", default: 0, null: false
+    t.index ["started_by_staff_id", "start_request_digest"], name: "idx_rf_run_staff_request", unique: true
+    t.check_constraint "enqueue_state IN ('not_registered','registering','registered','failed')", name: "rf_run_enqueue_state"
     t.bigint "rf_rule_set_id", null: false
     t.bigint "previous_run_id"
     t.bigint "started_by_staff_id"
@@ -445,6 +465,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_040000) do
   end
 
   create_table "standard_list_masters", force: :cascade do |t|
+    t.integer "lock_version", default: 0, null: false
     t.boolean "active", default: true, null: false
     t.string "code"
     t.datetime "created_at", null: false
@@ -462,6 +483,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_040000) do
   end
 
   create_table "standard_masters", force: :cascade do |t|
+    t.integer "lock_version", default: 0, null: false
     t.boolean "active", default: true, null: false
     t.datetime "created_at", null: false
     t.text "description"
@@ -515,6 +537,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_040000) do
   add_foreign_key "reservations", "standard_list_masters", column: "requested_restaurant_master_type_id"
   add_foreign_key "reservations", "standard_list_masters", column: "reservation_route_id"
   add_foreign_key "reservations", "standard_list_masters", column: "reservation_status_id"
+  add_foreign_key "restaurant_master_creation_requests", "restaurant_masters"
+  add_foreign_key "restaurant_master_creation_requests", "staffs"
   add_foreign_key "restaurant_masters", "staffs", column: "created_by_staff_id"
   add_foreign_key "restaurant_masters", "staffs", column: "updated_by_staff_id"
   add_foreign_key "restaurant_masters", "standard_list_masters", column: "restaurant_master_type_id"

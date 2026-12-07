@@ -31,14 +31,28 @@ export type NextStandardCodeResponse = ApiSuccessResponse<{
 }>;
 
 // 基本コード一覧の取得
-export function fetchStandardCodes(signal?: AbortSignal) {
-  return apiFetch<StandardCodesResponse>("/api/v1/standard_masters", {
+export function fetchStandardCodes(
+  signal?: AbortSignal,
+  systemKeys?: readonly string[],
+) {
+  if (systemKeys?.length === 0)
+    throw new Error("業務キーを1件以上指定してください");
+  const query = new URLSearchParams();
+  systemKeys?.forEach((key) => query.append("system_keys[]", key));
+  const suffix = query.size ? `?${query}` : "";
+  return apiFetch<StandardCodesResponse>(`/api/v1/standard_masters${suffix}`, {
     cache: "no-store",
     signal,
   });
 }
 
-// 基本コードの詳細取得
+export function fetchStandardCode(id: number) {
+  return apiFetch<StandardCodeResponse>(`/api/v1/standard_masters/${id}`, {
+    cache: "no-store",
+  });
+}
+
+// 基本コードの作成
 export function createStandardCode(values: StandardCodeFormValues) {
   return apiFetch<StandardCodeResponse>("/api/v1/standard_masters", {
     method: "POST",
@@ -49,7 +63,10 @@ export function createStandardCode(values: StandardCodeFormValues) {
 }
 
 // 基本コードの更新
-export function updateStandardCode(id: number, values: StandardCodeFormValues) {
+export function updateStandardCode(
+  id: number,
+  values: StandardCodeFormValues & { lock_version: number },
+) {
   return apiFetch<StandardCodeResponse>(`/api/v1/standard_masters/${id}`, {
     method: "PATCH",
     body: {

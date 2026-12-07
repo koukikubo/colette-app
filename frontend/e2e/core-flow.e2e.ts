@@ -71,16 +71,36 @@ test("ログインから顧客・予約・来店完了・RF計算適用まで", 
       .getByRole("textbox", { name: "席名", exact: true })
       .fill(seatName);
     await dialog.getByLabel("定員", { exact: true }).fill("2");
+    let committedSeat: number | undefined;
+    const seatKeys: string[] = [];
+    await page.route("**/api/v1/restaurant_masters", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      seatKeys.push(route.request().headers()["idempotency-key"]);
+      if (seatKeys.length === 1) {
+        const response = await route.fetch();
+        expect(response.status()).toBe(201);
+        committedSeat = (await response.json()).data.restaurant_master.id;
+        return route.abort("failed");
+      }
+      await route.continue();
+    });
     const created = page.waitForResponse(
       (response) =>
         response.url().endsWith("/api/v1/restaurant_masters") &&
         response.request().method() === "POST",
     );
     await dialog.getByRole("button", { name: "登録する", exact: true }).click();
+    await dialog
+      .getByRole("button", { name: "同じ内容で再試行", exact: true })
+      .click();
     const response = await created;
     expect(response.status()).toBe(201);
     const seat = (await response.json()).data.restaurant_master;
     expect(seat.code).toBe(code);
+    expect(seat.id).toBe(committedSeat);
+    expect(seatKeys).toHaveLength(2);
+    expect(seatKeys[1]).toBe(seatKeys[0]);
+    await page.unroute("**/api/v1/restaurant_masters");
     if (code === "T01") tableId = seat.id;
     await expect(dialog).not.toBeVisible();
     await expect(
@@ -366,15 +386,37 @@ test("ログインから顧客・予約・来店完了・RF計算適用まで", 
   await page.goto(`/reservations/${reservation.id}`);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.goto("/rf-management");
+  let originalRunId: number | undefined;
+  let originalStartKey: string | undefined;
+  await page.route("**/api/v1/rf_calculation_runs", async (route) => {
+    if (route.request().method() === "POST" && originalRunId === undefined) {
+      originalStartKey = route.request().headers()["idempotency-key"];
+      const response = await route.fetch();
+      expect(response.status()).toBe(202);
+      originalRunId = (await response.json()).data.calculation_run.id;
+      await route.abort("failed");
+    } else await route.continue();
+  });
+  await page.getByRole("button", { name: "RF計算を実行", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "同じ計算開始を再試行", exact: true }),
+  ).toBeVisible();
   const calculationResponse = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/v1/rf_calculation_runs") &&
       response.request().method() === "POST",
   );
-  await page.getByRole("button", { name: "RF計算を実行", exact: true }).click();
+  await page
+    .getByRole("button", { name: "同じ計算開始を再試行", exact: true })
+    .click();
   const accepted = await calculationResponse;
   expect(accepted.status()).toBe(202);
   const run = (await accepted.json()).data.calculation_run;
+  expect(run.id).toBe(originalRunId);
+  expect(accepted.request().headers()["idempotency-key"]).toBe(
+    originalStartKey,
+  );
+  await page.unroute("**/api/v1/rf_calculation_runs");
   await expect(
     page.getByText("RF計算が完了しました", { exact: true }),
   ).toBeVisible();
@@ -612,7 +654,10 @@ async function calculateBreakdownRun(
   date: string,
   csrf: string,
 ) {
-  const headers = { "X-CSRF-Token": csrf };
+  const headers = {
+    "X-CSRF-Token": csrf,
+    "Idempotency-Key": `rf-start-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  };
   const response = await page.request.post("/api/v1/rf_calculation_runs", {
     headers,
     data: { rf_calculation: { rf_rule_set_id: ruleId, base_date: date } },
