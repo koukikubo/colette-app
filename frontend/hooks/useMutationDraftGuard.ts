@@ -52,6 +52,10 @@ export function useMutationDraftGuard(
     allow.current = allowDiscard;
   });
   useEffect(() => {
+    // StrictModeがlistenerを再設定しても、同じ保護履歴の所有権を復元する。
+    if (guarded.current && !leaving.current && !unregister.current) {
+      unregister.current = registerHistoryGuard(token.current);
+    }
     const unload = (event: BeforeUnloadEvent) => {
       if (leaving.current || (!state.current.dirty && !state.current.pending))
         return;
