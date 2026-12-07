@@ -134,10 +134,11 @@ export function fetchCustomer(id: number) {
 /**
  * 顧客を登録する。
  */
-export function createCustomer(payload: CreateCustomerRequest) {
+export function createCustomer(payload: CreateCustomerRequest, key: string) {
   return apiFetch<CustomerResponse>(CUSTOMERS_PATH, {
     method: "POST",
     body: payload,
+    headers: { "Idempotency-Key": key },
   });
 }
 

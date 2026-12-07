@@ -65,9 +65,6 @@ function NewReservationFormContent(
     return initial;
   });
   const [initialValues] = useState(values);
-  useReservationModalDirty(
-    JSON.stringify(values) !== JSON.stringify(initialValues),
-  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { fieldErrors, setFieldErrors, clearFieldError, clearAllFieldErrors } =
@@ -81,6 +78,10 @@ function NewReservationFormContent(
   const [hasUncertainAttempt, setHasUncertainAttempt] = useState(false);
   const [created, setCreated] = useState(false);
   const submitting = useRef(false);
+  const guard = useReservationModalDirty(
+    !created && JSON.stringify(values) !== JSON.stringify(initialValues),
+    isSubmitting || hasUncertainAttempt,
+  );
 
   const [overlapDialogOpen, setOverlapDialogOpen] = useState(false);
 
@@ -154,10 +155,12 @@ function NewReservationFormContent(
       setHasUncertainAttempt(false);
       setCreated(true);
       // 成功したら対象日の予約一覧へ戻る
-      if (props.modal) {
-        router.back();
-        window.dispatchEvent(new Event("colette:reservations-changed"));
-      } else router.push(`/reservations?date=${targetDate}`);
+      guard.release(() => {
+        if (props.modal) {
+          router.back();
+          window.dispatchEvent(new Event("colette:reservations-changed"));
+        } else router.push(`/reservations?date=${targetDate}`);
+      });
     } catch (error) {
       // 5xx・通信切断は保存済みか判断できないため、別の作成へ切り替えない。
       if (!(error instanceof ApiClientError) || error.status >= 500)
@@ -169,6 +172,8 @@ function NewReservationFormContent(
 
         if (error.status === 422 && !Array.isArray(error.errors)) {
           setFieldErrors(error.errors);
+          // Railsの入力検証による拒否は未保存が確定するため、修正入力へ戻せる。
+          setHasUncertainAttempt(false);
         }
 
         if (
@@ -193,12 +198,14 @@ function NewReservationFormContent(
     const reservationDate = values.starts_at.slice(0, 10);
 
     setOverlapDialogOpen(false);
-    router.push(`/reservations?date=${reservationDate}`);
+    if (guard.allowDiscard())
+      guard.release(() => router.push(`/reservations?date=${reservationDate}`));
   }
 
   // 入力値と変更用の関数をReservationFormへ渡す
   return (
     <>
+      {guard.message && <p role="alert">{guard.message}</p>}
       {hasUncertainAttempt && (
         <div role="alert" className="space-y-2 rounded border p-4">
           <p>
@@ -223,12 +230,8 @@ function NewReservationFormContent(
         reservationStatuses={reservationStatuses}
         onSubmit={() => void handleSubmit()}
         errorMessage={errorMessage}
-        isSubmitting={
-          isSubmitting ||
-          created ||
-          props.options.isLoading ||
-          Boolean(props.options.errorMessage)
-        }
+        isSubmitting={isSubmitting || created || props.options.isLoading || Boolean(props.options.errorMessage)}
+        readOnly={hasUncertainAttempt}
         customerQuery={customerQuery}
         customers={customers}
         customerSearchPagination={customerSearchPagination}

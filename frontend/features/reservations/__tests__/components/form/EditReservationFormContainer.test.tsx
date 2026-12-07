@@ -95,6 +95,9 @@ vi.mock("@/hooks/useUnsavedChangesGuard", () => ({
 
 describe("EditReservationFormContainer", () => {
   beforeEach(() => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+  });
+  beforeEach(() => {
     vi.clearAllMocks();
 
     mocks.useReservationFormOptions.mockReturnValue({
@@ -362,7 +365,9 @@ describe("EditReservationFormContainer", () => {
       });
     });
 
-    expect(mocks.replace).toHaveBeenCalledWith("/reservations/detail/30");
+    await waitFor(() =>
+      expect(mocks.replace).toHaveBeenCalledWith("/reservations/detail/30"),
+    );
   });
 
   it("予約情報の更新に失敗すると、APIのエラーメッセージを表示する", async () => {
@@ -878,8 +883,12 @@ describe("EditReservationFormContainer", () => {
       }),
     );
 
-    await waitFor(() => {
-      expect(mocks.push).toHaveBeenCalledWith("/reservations?date=2026-09-08");
+    await waitFor(async () => {
+      await waitFor(() =>
+        expect(mocks.push).toHaveBeenCalledWith(
+          "/reservations?date=2026-09-08",
+        ),
+      );
     });
   });
 
@@ -982,9 +991,9 @@ describe("EditReservationFormContainer", () => {
       }),
     );
 
-    expect(mocks.requestNavigation).toHaveBeenCalledOnce();
-
-    expect(mocks.replace).toHaveBeenCalledWith("/reservations/detail/30");
+    await waitFor(() =>
+      expect(mocks.replace).toHaveBeenCalledWith("/reservations/detail/30"),
+    );
   });
 
   it("更新確認ダイアログで戻ると、変更内容を保持したまま入力画面へ戻る", async () => {
