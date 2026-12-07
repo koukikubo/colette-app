@@ -71,16 +71,36 @@ test("ログインから顧客・予約・来店完了・RF計算適用まで", 
       .getByRole("textbox", { name: "席名", exact: true })
       .fill(seatName);
     await dialog.getByLabel("定員", { exact: true }).fill("2");
+    let committedSeat: number | undefined;
+    const seatKeys: string[] = [];
+    await page.route("**/api/v1/restaurant_masters", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      seatKeys.push(route.request().headers()["idempotency-key"]);
+      if (seatKeys.length === 1) {
+        const response = await route.fetch();
+        expect(response.status()).toBe(201);
+        committedSeat = (await response.json()).data.restaurant_master.id;
+        return route.abort("failed");
+      }
+      await route.continue();
+    });
     const created = page.waitForResponse(
       (response) =>
         response.url().endsWith("/api/v1/restaurant_masters") &&
         response.request().method() === "POST",
     );
     await dialog.getByRole("button", { name: "登録する", exact: true }).click();
+    await dialog
+      .getByRole("button", { name: "同じ内容で再試行", exact: true })
+      .click();
     const response = await created;
     expect(response.status()).toBe(201);
     const seat = (await response.json()).data.restaurant_master;
     expect(seat.code).toBe(code);
+    expect(seat.id).toBe(committedSeat);
+    expect(seatKeys).toHaveLength(2);
+    expect(seatKeys[1]).toBe(seatKeys[0]);
+    await page.unroute("**/api/v1/restaurant_masters");
     if (code === "T01") tableId = seat.id;
     await expect(dialog).not.toBeVisible();
     await expect(
