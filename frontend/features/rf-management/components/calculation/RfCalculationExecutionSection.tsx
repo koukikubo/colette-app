@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,6 +24,28 @@ function todayDate() {
   return new Date(now.getTime() - timezoneOffset).toISOString().slice(0, 10);
 }
 
+type StartOperation = {
+  key: string;
+  input: { rf_rule_set_id: number; base_date: string };
+};
+function readOperation(staffId: number | undefined): StartOperation | null {
+  if (!staffId || typeof window === "undefined") return null;
+  try {
+    const value = JSON.parse(
+      sessionStorage.getItem(`colette:rf-start:v1:${staffId}`) ?? "null",
+    );
+    return value &&
+      typeof value.key === "string" &&
+      /^[A-Za-z0-9_-]{16,128}$/.test(value.key) &&
+      Number.isSafeInteger(value.input?.rf_rule_set_id) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(value.input?.base_date)
+      ? value
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 function calculationErrorMessage(error: unknown) {
   if (!(error instanceof ApiClientError)) {
     return "RF計算を実行できませんでした。";
@@ -32,10 +54,11 @@ function calculationErrorMessage(error: unknown) {
   return error.errorMessages[0] ?? error.message;
 }
 
-export function RfCalculationExecutionSection({
+function RfCalculationExecutionForm({
   reloadKey = 0,
   onCalculationCompleted,
-}: RfCalculationExecutionSectionProps) {
+  staffId,
+}: RfCalculationExecutionSectionProps & { staffId?: number }) {
   const { staff } = useAuth();
   const isOwner = staff?.staff_master.role_code === "owner";
 
@@ -45,7 +68,40 @@ export function RfCalculationExecutionSection({
     errorMessage: settingsErrorMessage,
   } = useRfSettings(reloadKey);
 
-  const [baseDate, setBaseDate] = useState(todayDate);
+  const [restored] = useState(() => readOperation(staffId));
+  const operation = useRef<{
+    key: string;
+    input: { rf_rule_set_id: number; base_date: string };
+  } | null>(restored);
+  const [pendingInput, setPendingInput] = useState(restored?.input ?? null);
+  const [uncertain, setUncertain] = useState(!!restored);
+  const [baseDate, setBaseDate] = useState(
+    () => restored?.input.base_date ?? todayDate(),
+  );
+  // 結果不明のキーを保持し、再読み込みでも自動送信せず明示再試行へ戻す。
+  function remember(value: StartOperation | null) {
+    if (!staffId) return;
+    try {
+      if (value)
+        sessionStorage.setItem(
+          `colette:rf-start:v1:${staffId}`,
+          JSON.stringify(value),
+        );
+      else sessionStorage.removeItem(`colette:rf-start:v1:${staffId}`);
+    } catch {
+      /* メモリ内のキーは保持する。 */
+    }
+  }
+  useEffect(() => {
+    const unload = (event: BeforeUnloadEvent) => {
+      if (operation.current) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", unload);
+    return () => window.removeEventListener("beforeunload", unload);
+  }, []);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitErrorMessage, setSubmitErrorMessage] = useState<string | null>(
     null,
@@ -62,7 +118,7 @@ export function RfCalculationExecutionSection({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!publishedRuleSet) {
+    if (!publishedRuleSet && !operation.current) {
       setSubmitErrorMessage("公開中のRFルールがありません。");
       return;
     }
@@ -72,22 +128,49 @@ export function RfCalculationExecutionSection({
       return;
     }
 
+    if (isSubmitting) return;
+    if (!operation.current)
+      operation.current = {
+        key: crypto.randomUUID(),
+        input: { rf_rule_set_id: publishedRuleSet!.id, base_date: baseDate },
+      };
+    remember(operation.current);
+    setPendingInput(operation.current.input);
     setIsSubmitting(true);
     setSubmitErrorMessage(null);
     setSuccessMessage(null);
 
     try {
-      await createRfCalculationRun({
-        rf_rule_set_id: publishedRuleSet.id,
-        base_date: baseDate,
-      });
+      const response = await createRfCalculationRun(
+        operation.current.input,
+        operation.current.key,
+      );
+      operation.current = null;
+      remember(null);
+      setUncertain(false);
 
       setSuccessMessage(
-        "RF計算を受け付けました。完了状況は計算履歴で確認してください。",
+        response.data.calculation_run.enqueue_state === "failed"
+          ? "計算履歴は保存済みですがJob登録を確認できません。計算履歴の再登録から復旧できます。"
+          : "RF計算を受け付けました。完了状況は計算履歴で確認してください。",
       );
       onCalculationCompleted?.();
     } catch (error) {
-      setSubmitErrorMessage(calculationErrorMessage(error));
+      // 結果不明後のCSRF等の事前拒否では、元の保存結果が判明しない。
+      const definitive =
+        error instanceof ApiClientError &&
+        !uncertain &&
+        [400, 401, 403, 404, 409, 422].includes(error.status);
+      setUncertain(!definitive);
+      if (definitive) {
+        operation.current = null;
+        remember(null);
+      }
+      setSubmitErrorMessage(
+        definitive
+          ? calculationErrorMessage(error)
+          : "計算開始の結果を確認できません。同じ条件・送信キーで再試行してください。履歴からも確認できます。",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -123,6 +206,13 @@ export function RfCalculationExecutionSection({
             </div>
           )}
 
+          {uncertain && (
+            <p role="status">
+              前回の計算開始が未確認です（ルールID{" "}
+              {pendingInput?.rf_rule_set_id} ／ 基準日 {pendingInput?.base_date}
+              ）。同じ操作を再試行してください。
+            </p>
+          )}
           {submitErrorMessage && (
             <div
               role="alert"
@@ -165,7 +255,7 @@ export function RfCalculationExecutionSection({
                 type="date"
                 value={baseDate}
                 max={todayDate()}
-                disabled={isSubmitting}
+                disabled={isSubmitting || uncertain}
                 onChange={(event) => setBaseDate(event.target.value)}
                 required
               />
@@ -177,14 +267,28 @@ export function RfCalculationExecutionSection({
                 isLoading ||
                 isSubmitting ||
                 Boolean(settingsErrorMessage) ||
-                !publishedRuleSet
+                (!publishedRuleSet && !uncertain)
               }
             >
-              {isSubmitting ? "計算中..." : "RF計算を実行"}
+              {isSubmitting
+                ? "計算中..."
+                : uncertain
+                  ? "同じ計算開始を再試行"
+                  : "RF計算を実行"}
             </Button>
           </form>
         </CardContent>
       </Card>
     </section>
+  );
+}
+
+export function RfCalculationExecutionSection(
+  props: RfCalculationExecutionSectionProps,
+) {
+  const { staff } = useAuth();
+  if (staff?.staff_master.role_code !== "owner") return null;
+  return (
+    <RfCalculationExecutionForm key={staff.id} {...props} staffId={staff.id} />
   );
 }

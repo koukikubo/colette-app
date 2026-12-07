@@ -52,7 +52,13 @@ export function useReservationFormOptions(): UseReservationFormOptionsResult {
         // 基本コードと席マスタは互いに依存しないため、並列で取得する。
         const [standardCodesResponse, restaurantMastersResponse] =
           await Promise.all([
-            fetchStandardCodes(controller.signal),
+            fetchStandardCodes(controller.signal, [
+              "restaurant_master_type",
+              "reservation_route",
+              "reservation_menu_type",
+              "reservation_occasion",
+              "reservation_status",
+            ]),
             fetchRestaurantMasters(controller.signal),
           ]);
 

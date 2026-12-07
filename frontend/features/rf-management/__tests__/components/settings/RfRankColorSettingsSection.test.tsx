@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ApiClientError } from "@/lib/api/api-client";
 import { RfRankColorSettingsSection } from "../../../components/settings/RfRankColorSettingsSection";
 
 const mocks = vi.hoisted(() => ({
@@ -33,6 +34,7 @@ const rfRankMasterResponse = {
         items: [
           {
             id: 31,
+            lock_version: 0,
             display_code: "00031",
             label: "Aランク",
             description: null,
@@ -43,6 +45,7 @@ const rfRankMasterResponse = {
           },
           {
             id: 32,
+            lock_version: 0,
             display_code: "00032",
             label: "Bランク",
             description: null,
@@ -65,7 +68,7 @@ describe("RfRankColorSettingsSection", () => {
     });
     mocks.fetchStandardCodes.mockResolvedValue(rfRankMasterResponse);
     mocks.updateStandardListCode.mockResolvedValue({
-      data: { standard_list_master: {} },
+      data: { standard_list_master: { lock_version: 1 } },
     });
   });
 
@@ -90,6 +93,7 @@ describe("RfRankColorSettingsSection", () => {
 
     await waitFor(() => {
       expect(mocks.updateStandardListCode).toHaveBeenCalledWith(7, 31, {
+        lock_version: 0,
         display_color: "#123456",
       });
     });
@@ -141,6 +145,7 @@ describe("RfRankColorSettingsSection", () => {
 
     await waitFor(() => {
       expect(mocks.updateStandardListCode).toHaveBeenCalledWith(7, 31, {
+        lock_version: 0,
         display_color: "#059669",
       });
     });
@@ -156,6 +161,7 @@ describe("RfRankColorSettingsSection", () => {
 
     updatedResponse.data.standard_masters[0].items.push({
       id: 33,
+      lock_version: 0,
       display_code: "00033",
       label: "Sランク",
       description: null,
@@ -244,5 +250,43 @@ describe("RfRankColorSettingsSection", () => {
     expect(await screen.findByLabelText("Aランクの表示色")).toBeDisabled();
 
     expect(mocks.updateStandardListCode).not.toHaveBeenCalled();
+  });
+});
+
+it("競合比較後の新しい色入力を失わず最新の版で保存する", async () => {
+  mocks.useAuth.mockReturnValue({
+    staff: { staff_master: { role_code: "owner" } },
+  });
+  const latest = structuredClone(rfRankMasterResponse);
+  latest.data.standard_masters[0].items[0].lock_version = 1;
+  latest.data.standard_masters[0].items[0].display_color = "#222222";
+  mocks.fetchStandardCodes
+    .mockReset()
+    .mockResolvedValueOnce(rfRankMasterResponse)
+    .mockResolvedValueOnce(latest);
+  mocks.updateStandardListCode
+    .mockReset()
+    .mockRejectedValueOnce(new ApiClientError("競合", 409))
+    .mockResolvedValueOnce({
+      data: { standard_list_master: { id: 31, lock_version: 2 } },
+    });
+  render(<RfRankColorSettingsSection />);
+  const color = await screen.findByLabelText("Aランクの表示色");
+  fireEvent.change(color, { target: { value: "#111111" } });
+  await userEvent.click(
+    screen.getByRole("button", { name: "カラー設定を保存" }),
+  );
+  await screen.findByRole("region", { name: "最新内容との比較" });
+  fireEvent.change(color, { target: { value: "#333333" } });
+  await userEvent.click(
+    screen.getByRole("button", { name: "最新内容を確認して入力を維持" }),
+  );
+  expect(color).toHaveValue("#333333");
+  await userEvent.click(
+    screen.getByRole("button", { name: "カラー設定を保存" }),
+  );
+  expect(mocks.updateStandardListCode).toHaveBeenLastCalledWith(7, 31, {
+    lock_version: 1,
+    display_color: "#333333",
   });
 });
