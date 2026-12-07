@@ -19,7 +19,9 @@ export function useCustomerRankOptions(hasSelection: boolean) {
       setLoading(true);
       setError(null);
       try {
-        const response = await fetchStandardCodes(controller.signal);
+        const response = await fetchStandardCodes(controller.signal, [
+          "customer_rank",
+        ]);
         if (!controller.signal.aborted) {
           setOptions(
             response.data.standard_masters.find(

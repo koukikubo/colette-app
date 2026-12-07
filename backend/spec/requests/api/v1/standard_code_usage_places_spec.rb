@@ -13,7 +13,7 @@ RSpec.describe "基本コードの使用場所", type: :request do
   end
 
   def update_master(master, attributes)
-    patch "/api/v1/standard_masters/#{master.id}", params: { standard_master: attributes }, headers: authenticated_headers, as: :json
+    patch "/api/v1/standard_masters/#{master.id}", params: { standard_master: attributes.merge(lock_version: master.reload.lock_version) }, headers: authenticated_headers, as: :json
   end
 
   it "使用場所をAPIで列挙し、用途と入力方法を独立して設定できる" do

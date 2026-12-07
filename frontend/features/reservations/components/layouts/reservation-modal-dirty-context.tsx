@@ -1,15 +1,22 @@
 "use client";
 import { createContext, useContext, useEffect } from "react";
+import { useMutationDraftGuard } from "@/hooks/useMutationDraftGuard";
 
+type Guard = ReturnType<typeof useMutationDraftGuard>;
 export const ReservationModalDirtyContext = createContext<
-  ((dirty: boolean) => void) | null
+  ((guard: Guard | null) => void) | null
 >(null);
 
-// 通常ページでは何もしない。モーダルでは実際の入力差分を共有し、ボタンによる変更も保護する。
-export function useReservationModalDirty(dirty: boolean) {
+// 入力を持つフォームが唯一の履歴所有者。モーダルは同じガードへ閉鎖を委譲する。
+// 通常ページでも同じフックでリンク・Back・再読み込みを保護する。
+export function useReservationModalDirty(dirty: boolean, pending = false) {
   const notify = useContext(ReservationModalDirtyContext);
+  const guard = useMutationDraftGuard(dirty, pending, {
+    cleanupWhenSettled: true,
+  });
   useEffect(() => {
-    notify?.(dirty);
-    return () => notify?.(false);
-  }, [dirty, notify]);
+    notify?.(guard);
+    return () => notify?.(null);
+  }, [guard, notify]);
+  return guard;
 }

@@ -4,6 +4,7 @@ module Api
       def as_json
         data = {
           id: resource.id,
+          lock_version: resource.lock_version,
           display_code: resource.display_code,
           # T/Cなどの業務コードは読み取り専用。項目のDB idとは別に返す。
           code: resource.code,

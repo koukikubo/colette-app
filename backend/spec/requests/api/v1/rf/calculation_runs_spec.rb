@@ -126,7 +126,8 @@ RSpec.describe "Api::V1::RfCalculationRuns",
         .with(
           rule_set: rule_set,
           base_date: Date.new(2026, 9, 22),
-          started_by_staff: login_staff
+          started_by_staff: login_staff,
+          request_key: kind_of(String)
         )
         .once
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useReservationModalDirty } from "../layouts/reservation-modal-dirty-context";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -21,8 +21,6 @@ import { useFieldErrors } from "@/hooks/useFieldErrors";
 
 import { ReservationForm } from "./ReservationForm";
 import { ReservationUpdateConfirmDialog } from "../dialogs/ReservationUpdateConfirmDialog";
-import { ConfirmDiscardChangesDialog } from "@/components/common/ConfirmDiscardChangesDialog";
-import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { useRestaurantMasterAvailability } from "../../hooks/useRestaurantMasterAvailability";
 import { validateReservationDateTimes } from "../../utils/reservation-form-validation";
 import { ReservationOverlapDialog } from "../dialogs/ReservationOverlapDialog";
@@ -50,6 +48,10 @@ function EditReservationFormContent({
     null,
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
+  const attempt = useRef<ReturnType<
+    typeof buildUpdateReservationRequest
+  > | null>(null);
 
   const { fieldErrors, clearFieldError, setFieldErrors, clearAllFieldErrors } =
     useFieldErrors();
@@ -88,13 +90,10 @@ function EditReservationFormContent({
 
   const initialValues = buildEditReservationFormValues(baseReservation);
   const isDirty = JSON.stringify(values) !== JSON.stringify(initialValues);
-  useReservationModalDirty(isDirty);
-  const {
-    discardDialogOpen,
-    requestNavigation,
-    confirmDiscard,
-    handleDiscardDialogOpenChange,
-  } = useUnsavedChangesGuard(isDirty);
+  const guard = useReservationModalDirty(isDirty, isSubmitting || uncertain);
+  const requestNavigation = (action: () => void) => {
+    if (guard.allowDiscard()) guard.release(action);
+  };
 
   const {
     unavailableRestaurantMasterIds,
@@ -135,14 +134,26 @@ function EditReservationFormContent({
     setIsSubmitting(true);
 
     try {
-      const request = buildUpdateReservationRequest(values, lockVersion);
+      const request =
+        attempt.current ?? buildUpdateReservationRequest(values, lockVersion);
+      attempt.current = request;
 
       await updateReservation(reservation.id, request);
 
       // 編集の履歴を詳細へ置換し、モーダルを閉じたときに編集画面へ戻らないようにする。
       window.dispatchEvent(new Event("colette:reservations-changed"));
-      router.replace(`/reservations/detail/${reservation.id}`);
+      setUncertain(false);
+      attempt.current = null;
+      guard.release(() =>
+        router.replace(`/reservations/detail/${reservation.id}`),
+      );
     } catch (error) {
+      const ambiguous =
+        !(error instanceof ApiClientError) ||
+        error.status >= 500 ||
+        (uncertain && [401, 403].includes(error.status));
+      setUncertain(ambiguous);
+      if (!ambiguous) attempt.current = null;
       if (error instanceof ApiClientError) {
         // 競合時は、再取得を促す案内もエラーメッセージへ含める。
         if (error.status === 409) {
@@ -215,7 +226,9 @@ function EditReservationFormContent({
     const reservationDate = values.starts_at.slice(0, 10);
 
     setOverlapDialogOpen(false);
-    router.push(`/reservations?date=${reservationDate}`);
+    requestNavigation(() =>
+      router.push(`/reservations?date=${reservationDate}`),
+    );
   }
 
   return (
@@ -286,6 +299,19 @@ function EditReservationFormContent({
           }}
         />
       )}
+      {guard.message && <p role="alert">{guard.message}</p>}
+      {uncertain && (
+        <div role="alert">
+          <p>前回の更新結果が未確認です。入力・版を保持しています。</p>
+          <Button
+            type="button"
+            disabled={isSubmitting}
+            onClick={() => void handleSubmit()}
+          >
+            前回の更新を再試行
+          </Button>
+        </div>
+      )}
       <ReservationForm
         values={values}
         onChange={setValues}
@@ -298,6 +324,7 @@ function EditReservationFormContent({
         onSubmit={handleOpenConfirmDialog}
         errorMessage={submitErrorMessage}
         isSubmitting={isSubmitting}
+        readOnly={uncertain}
         submitLabel="予約を更新"
         submittingLabel="更新中…"
         customerQuery={customerQuery}
@@ -343,12 +370,6 @@ function EditReservationFormContent({
         onOpenChange={setConfirmOpen}
         onConfirm={handleSubmit}
         restaurantMasters={restaurantMasters}
-      />
-
-      <ConfirmDiscardChangesDialog
-        open={discardDialogOpen}
-        onOpenChange={handleDiscardDialogOpenChange}
-        onConfirm={confirmDiscard}
       />
     </>
   );
