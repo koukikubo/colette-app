@@ -20,6 +20,7 @@ vi.mock("@/features/staff-auth/components/session/PermissionGate", () => ({
 }));
 const base = (id: number, name: string) => ({
   id,
+  lock_version: 0,
   name,
   display_code: String(id),
   description: "",
@@ -32,6 +33,7 @@ const list = (id: number, label: string) => ({
     standard_list_masters: [
       {
         id,
+        lock_version: 0,
         display_code: String(id),
         label,
         description: "",
