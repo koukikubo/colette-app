@@ -52,7 +52,7 @@ class Api::V1::StandardMastersController < Api::V1::BaseController
   def update
     standard_master = StandardMaster.find_by!(id: params[:id])
 
-    standard_master.update!(standard_master_params)
+    standard_master.update!(standard_master_params.to_h.merge(lock_version: required_lock_version))
 
     render_success(
       data: {
@@ -63,6 +63,15 @@ class Api::V1::StandardMastersController < Api::V1::BaseController
   end
 
   private
+
+  # 読み込んだ版を必須にし、設定ロックとは別に古い画面からの上書きを拒否する。
+  def required_lock_version
+    value = params.require(:standard_master).require(:lock_version)
+    unless value.is_a?(Integer) && value >= 0
+      raise ActionController::BadRequest, "lock_versionは0以上の整数で指定してください"
+    end
+    value
+  end
 
   def standard_master_params
     attributes = params.expect(

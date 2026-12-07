@@ -84,3 +84,17 @@ it("実席の保存成功後に一覧取得が失敗しても、再取得だけ�
   );
   expect(mocks.create).toHaveBeenCalledTimes(1);
 });
+it("応答喪失後に閉じず同じ入力とキーで席を再送する", async () => {
+  const user = await open();
+  await user.click(screen.getByRole("combobox", { name: "席種" }));
+  await user.click(screen.getByRole("option", { name: "テーブル席" }));
+  await user.type(screen.getByRole("textbox", { name: "席名" }), "再送席");
+  mocks.create.mockRejectedValueOnce(new Error("lost response"));
+  await user.click(screen.getByRole("button", { name: "登録する" }));
+  await user.click(
+    await screen.findByRole("button", { name: "同じ内容で再試行" }),
+  );
+  await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(2));
+  expect(mocks.create.mock.calls[0][1]).toEqual(expect.any(String));
+  expect(mocks.create.mock.calls[1]).toEqual(mocks.create.mock.calls[0]);
+});
