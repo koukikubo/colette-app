@@ -11,6 +11,7 @@ import {
 } from "@/features/standard-codes/api/standard-code-api";
 import type { StandardListCode } from "@/features/standard-codes/types";
 import { useAuth } from "@/features/staff-auth/hooks/use-auth";
+import { StandardCodeConflict } from "@/features/standard-codes/components/Dialog/StandardCodeConflict";
 import { ApiClientError } from "@/lib/api/api-client";
 
 const FALLBACK_COLOR = "#64748B";
@@ -24,6 +25,10 @@ export function RfRankColorSettingsSection({
 }: RfRankColorSettingsSectionProps) {
   const { staff } = useAuth();
   const isOwner = staff?.staff_master.role_code === "owner";
+  const [conflict, setConflict] = useState<{
+    input: StandardListCode;
+    latest: StandardListCode;
+  } | null>(null);
   const [masterId, setMasterId] = useState<number | null>(null);
   const [ranks, setRanks] = useState<StandardListCode[]>([]);
   const [savedColors, setSavedColors] = useState<Record<number, string>>({});
@@ -58,6 +63,7 @@ export function RfRankColorSettingsSection({
           .sort((left, right) => left.position - right.position)
           .map((rank) => ({
             ...rank,
+            lock_version: rank.lock_version!,
             display_color: rank.display_color ?? FALLBACK_COLOR,
           }));
 
@@ -129,21 +135,40 @@ export function RfRankColorSettingsSection({
     setSuccessMessage(null);
 
     try {
-      await Promise.all(
-        changedRanks.map((rank) =>
-          updateStandardListCode(masterId, rank.id, {
+      // 成功した項目の新しい版を即時保持し、途中失敗後も成功分を再送しない。
+      for (const rank of changedRanks) {
+        if (rank.lock_version === undefined)
+          throw new Error("版を再取得してください");
+        try {
+          const response = await updateStandardListCode(masterId, rank.id, {
+            lock_version: rank.lock_version,
             display_color: rank.display_color ?? FALLBACK_COLOR,
-          }),
-        ),
-      );
-
-      setSavedColors(
-        Object.fromEntries(
-          ranks.map((rank) => [rank.id, rank.display_color ?? FALLBACK_COLOR]),
-        ),
-      );
+          });
+          const saved = response.data.standard_list_master;
+          setRanks((current) =>
+            current.map((item) =>
+              item.id === rank.id
+                ? { ...item, lock_version: saved.lock_version }
+                : item,
+            ),
+          );
+          setSavedColors((current) => ({
+            ...current,
+            [rank.id]: rank.display_color ?? FALLBACK_COLOR,
+          }));
+          onColorsChanged?.();
+        } catch (error) {
+          if (error instanceof ApiClientError && error.status === 409) {
+            const response = await fetchStandardCodes();
+            const latest = response.data.standard_masters
+              .find((master) => master.id === masterId)
+              ?.items?.find((item) => item.id === rank.id);
+            if (latest) setConflict({ input: rank, latest });
+          }
+          throw error;
+        }
+      }
       setSuccessMessage("RFランクのカラー設定を保存しました。");
-      onColorsChanged?.();
     } catch (error) {
       setErrorMessage(
         error instanceof ApiClientError
@@ -239,6 +264,31 @@ export function RfRankColorSettingsSection({
                 })}
               </div>
 
+              {conflict && (
+                <StandardCodeConflict
+                  input={{ display_color: conflict.input.display_color }}
+                  latest={{ display_color: conflict.latest.display_color }}
+                  onAccept={() => {
+                    setRanks((current) =>
+                      current.map((rank) =>
+                        rank.id === conflict.latest.id
+                          ? {
+                              ...conflict.latest,
+                              display_color: rank.display_color,
+                            }
+                          : rank,
+                      ),
+                    );
+                    setSavedColors((current) => ({
+                      ...current,
+                      [conflict.latest.id]:
+                        conflict.latest.display_color ?? FALLBACK_COLOR,
+                    }));
+                    setConflict(null);
+                    setErrorMessage(null);
+                  }}
+                />
+              )}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
                 <div className="text-sm">
                   {errorMessage && (
