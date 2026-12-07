@@ -64,3 +64,30 @@ it.each([400, 401, 403, 409, 422])(
     expect(api.create.mock.calls[2]).toEqual(api.create.mock.calls[0]);
   },
 );
+
+it("キー照合後の業務拒否は未保存が確定し条件を修正して新しい計算を開始できる", async () => {
+  sessionStorage.clear();
+  api.create
+    .mockReset()
+    .mockRejectedValueOnce(new TypeError("lost before server"))
+    .mockRejectedValueOnce(
+      new ApiClientError(
+        "公開済みルールを指定してください",
+        422,
+        [],
+        "rf_calculation_rejected",
+      ),
+    )
+    .mockResolvedValueOnce({
+      data: { calculation_run: { id: 2, enqueue_state: "registered" } },
+    });
+  render(<RfCalculationExecutionSection />);
+  await userEvent.click(screen.getByRole("button", { name: "RF計算を実行" }));
+  await userEvent.click(
+    await screen.findByRole("button", { name: "同じ計算開始を再試行" }),
+  );
+  expect(sessionStorage.getItem("colette:rf-start:v1:42")).toBeNull();
+  expect(screen.getByLabelText("計算基準日")).toBeEnabled();
+  await userEvent.click(screen.getByRole("button", { name: "RF計算を実行" }));
+  expect(api.create.mock.calls[2][1]).not.toBe(api.create.mock.calls[0][1]);
+});
