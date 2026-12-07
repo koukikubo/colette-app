@@ -46,7 +46,7 @@ RSpec.describe "実席のT/C自動採番", type: :request do
 
   it "基本コードの更新APIから接頭辞を手入力で変えられない" do
     patch "/api/v1/standard_masters/#{master.id}/items/#{table_type.id}", params: {
-      standard_list_master: { label: "大テーブル", code: "X" }
+      standard_list_master: { lock_version: table_type.lock_version, label: "大テーブル", code: "X" }
     }, headers: authenticated_headers, as: :json
     expect(response).to have_http_status(:ok)
     expect(table_type.reload.code).to eq("T")

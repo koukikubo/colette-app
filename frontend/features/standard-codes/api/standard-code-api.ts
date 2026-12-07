@@ -46,7 +46,13 @@ export function fetchStandardCodes(
   });
 }
 
-// 基本コードの詳細取得
+export function fetchStandardCode(id: number) {
+  return apiFetch<StandardCodeResponse>(`/api/v1/standard_masters/${id}`, {
+    cache: "no-store",
+  });
+}
+
+// 基本コードの作成
 export function createStandardCode(values: StandardCodeFormValues) {
   return apiFetch<StandardCodeResponse>("/api/v1/standard_masters", {
     method: "POST",
@@ -57,7 +63,10 @@ export function createStandardCode(values: StandardCodeFormValues) {
 }
 
 // 基本コードの更新
-export function updateStandardCode(id: number, values: StandardCodeFormValues) {
+export function updateStandardCode(
+  id: number,
+  values: StandardCodeFormValues & { lock_version: number },
+) {
   return apiFetch<StandardCodeResponse>(`/api/v1/standard_masters/${id}`, {
     method: "PATCH",
     body: {

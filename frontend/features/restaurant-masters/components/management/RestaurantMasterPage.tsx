@@ -129,12 +129,14 @@ export function RestaurantMasterMasterPage() {
           </p>
         )}
         <PermissionGate resource="masters">
-          <RestaurantMasterCreateDialog
-            open={isCreateDialogOpen}
-            onOpenChange={setIsCreateDialogOpen}
-            tableTypeOptions={RestaurantMasterTypes}
-            onCreated={refreshRestaurantMasters}
-          />
+          {isCreateDialogOpen && (
+            <RestaurantMasterCreateDialog
+              open={isCreateDialogOpen}
+              onOpenChange={setIsCreateDialogOpen}
+              tableTypeOptions={RestaurantMasterTypes}
+              onCreated={refreshRestaurantMasters}
+            />
+          )}
         </PermissionGate>
       </div>
 

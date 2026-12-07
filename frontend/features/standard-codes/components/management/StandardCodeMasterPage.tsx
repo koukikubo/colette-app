@@ -1,7 +1,7 @@
 "use client";
 
 import { PermissionGate } from "@/features/staff-auth/components/session/PermissionGate";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 
 import {
@@ -19,6 +19,7 @@ import {
   createStandardCode,
   createStandardListCode,
   fetchStandardCodes,
+  fetchStandardCode,
   fetchStandardListCodes,
   updateStandardCode,
   updateStandardListCode,
@@ -38,6 +39,8 @@ import { StandardListCodeFormDialog } from "../Dialog/StandardListCodeFormDialog
 import { ApiClientError } from "@/lib/api/api-client";
 import { StandardCodeFormDialog } from "../Dialog/StandardCodeFormDialog";
 import { Button } from "@/components/ui/button";
+
+import { StandardCodeConflict } from "../Dialog/StandardCodeConflict";
 
 type ActiveFilter = "all" | "active" | "inactive";
 type DialogMode = "create" | "edit";
@@ -71,6 +74,27 @@ function filterStandardCodes(
 }
 
 export function StandardCodeMasterPage() {
+  const [codeConflict, setCodeConflict] = useState<{
+    latest: StandardCode;
+    input: StandardCodeFormValues;
+  } | null>(null);
+  const [itemConflict, setItemConflict] = useState<{
+    latest: StandardListCode;
+    input: StandardListCodeFormValues;
+  } | null>(null);
+  // 親選択と要求の世代を同時に照合し、古い成功・失敗・loadingを採用しない。
+  const mounted = useRef(true);
+  const selectedId = useRef<number | null>(null);
+  const listRequest = useRef(0);
+  const masterRequest = useRef(0);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      listRequest.current++;
+      masterRequest.current++;
+    };
+  }, []);
   const [usagePlaces, setUsagePlaces] = useState<StandardCodeUsagePlace[]>([]);
   const [standardCodes, setStandardCodes] = useState<StandardCode[]>([]);
   const [standardListCodes, setStandardListCodes] = useState<
@@ -163,6 +187,7 @@ export function StandardCodeMasterPage() {
 
         setUsagePlaces(standardCodeResponse.data.usage_places ?? []);
         setStandardCodes(codes);
+        selectedId.current = firstCode?.id ?? null;
         setSelectedStandardCode(firstCode);
         setStandardListCodes(listCodes);
         setStandardListCodeError(listCodeError);
@@ -188,38 +213,50 @@ export function StandardCodeMasterPage() {
 
   const loadStandardListCodes = useCallback(
     async (standardMasterId: number) => {
+      // 保存開始後に選択が変わった場合、現在の要求世代・loadingへ干渉しない。
+      if (!mounted.current || selectedId.current !== standardMasterId) return;
+      const revision = ++listRequest.current;
+      const current = () =>
+        mounted.current &&
+        revision === listRequest.current &&
+        selectedId.current === standardMasterId;
       try {
         const response = await fetchStandardListCodes(standardMasterId);
-
-        const listCodes = response.data.standard_list_masters;
-
-        setStandardListCodes(listCodes);
+        if (!current()) return;
+        setStandardListCodes(response.data.standard_list_masters);
+        setStandardListCodeError(null);
       } catch (error) {
+        if (!current()) return;
         console.error(error);
         setStandardListCodeError(STANDARD_LIST_CODE_FETCH_ERROR_MESSAGE);
       } finally {
-        setIsLoadingStandardListCodes(false);
+        if (current()) setIsLoadingStandardListCodes(false);
       }
     },
     [],
   );
 
   const handleReloadStandardCodes = useCallback(async () => {
+    const revision = ++masterRequest.current;
+    const current = () => mounted.current && revision === masterRequest.current;
     setIsLoadingStandardCodes(true);
     setStandardCodeError(null);
 
     try {
       const response = await fetchStandardCodes();
 
+      if (!current()) return;
       const codes = response.data.standard_masters;
 
       const nextSelectedStandardCode =
-        codes.find((code) => code.id === selectedStandardCodeId) ??
+        codes.find((code) => code.id === selectedId.current) ??
         codes[0] ??
         null;
 
       setUsagePlaces(response.data.usage_places ?? []);
       setStandardCodes(codes);
+      selectedId.current = nextSelectedStandardCode?.id ?? null;
+      ++listRequest.current;
       setSelectedStandardCode(nextSelectedStandardCode);
 
       if (!nextSelectedStandardCode) {
@@ -235,15 +272,18 @@ export function StandardCodeMasterPage() {
 
       await loadStandardListCodes(nextSelectedStandardCode.id);
     } catch (error) {
+      if (!current()) return;
       console.error(error);
       setStandardCodeError(STANDARD_CODE_FETCH_ERROR_MESSAGE);
     } finally {
-      setIsLoadingStandardCodes(false);
+      if (current()) setIsLoadingStandardCodes(false);
     }
-  }, [selectedStandardCodeId, loadStandardListCodes]);
+  }, [loadStandardListCodes]);
 
   const switchSelectedStandardCode = useCallback(
     (standardCode: StandardCode | null) => {
+      selectedId.current = standardCode?.id ?? null;
+      ++listRequest.current;
       setSelectedStandardCode(standardCode);
       setStandardListCodes([]);
       setStandardListCodeError(null);
@@ -314,13 +354,12 @@ export function StandardCodeMasterPage() {
   // 変更点: asyncに変更
   // 理由: 登録・編集・無効化後に再取得完了を待てるようにするため
   const handleReloadStandardListCodes = useCallback(async () => {
-    if (!selectedStandardCodeId) return;
-
+    const currentId = selectedId.current;
+    if (!currentId || !mounted.current) return;
     setIsLoadingStandardListCodes(true);
     setStandardListCodeError(null);
-
-    await loadStandardListCodes(selectedStandardCodeId);
-  }, [selectedStandardCodeId, loadStandardListCodes]);
+    await loadStandardListCodes(currentId);
+  }, [loadStandardListCodes]);
 
   // 変更点: ここから下にCRUD用handlerを移動
   // 理由: handleReloadStandardCodes / handleReloadStandardListCodes を参照するため、
@@ -328,12 +367,15 @@ export function StandardCodeMasterPage() {
 
   const openCreateStandardCodeDialog = useCallback(() => {
     setEditingStandardCode(null);
+    setCodeConflict(null);
+    setStandardCodeSubmitError(null);
     setStandardCodeDialogMode("create");
     setStandardCodeDialogOpen(true);
   }, []);
 
   const openEditStandardCodeDialog = useCallback(
     (standardCode: StandardCode) => {
+      setCodeConflict(null);
       setEditingStandardCode(standardCode);
       setStandardCodeDialogMode("edit");
       setStandardCodeDialogOpen(true);
@@ -345,6 +387,7 @@ export function StandardCodeMasterPage() {
     if (!selectedStandardCode) return;
 
     setEditingStandardListCode(null);
+    setItemConflict(null);
     setStandardListCodeDialogMode("create");
     setStandardListCodeSubmitError(null);
     setStandardListCodeDialogOpen(true);
@@ -352,6 +395,7 @@ export function StandardCodeMasterPage() {
 
   const openEditStandardListCodeDialog = useCallback(
     (standardListCode: StandardListCode) => {
+      setItemConflict(null);
       setEditingStandardListCode(standardListCode);
       setStandardListCodeDialogMode("edit");
       setStandardListCodeDialogOpen(true);
@@ -370,7 +414,12 @@ export function StandardCodeMasterPage() {
         } else {
           if (!editingStandardCode) return;
 
-          await updateStandardCode(editingStandardCode.id, values);
+          if (editingStandardCode.lock_version === undefined)
+            throw new Error("版を再取得してください");
+          await updateStandardCode(editingStandardCode.id, {
+            ...values,
+            lock_version: editingStandardCode.lock_version,
+          });
         }
 
         setStandardCodeDialogOpen(false);
@@ -379,6 +428,20 @@ export function StandardCodeMasterPage() {
         await handleReloadStandardCodes();
       } catch (error) {
         if (error instanceof ApiClientError) {
+          if (error.status === 409 && editingStandardCode) {
+            try {
+              const response = await fetchStandardCode(editingStandardCode.id);
+              setCodeConflict({
+                latest: response.data.standard_master,
+                input: values,
+              });
+            } catch {
+              setStandardCodeSubmitError(
+                "競合後の再取得に失敗しました。入力を保持したまま再試行してください。",
+              );
+              return;
+            }
+          }
           setStandardCodeSubmitError(
             error.errorMessages.length > 0
               ? error.errorMessages.join("、")
@@ -409,11 +472,13 @@ export function StandardCodeMasterPage() {
           await createStandardListCode(selectedStandardCode.id, values);
         } else {
           if (!editingStandardListCode) return;
+          if (editingStandardListCode.lock_version === undefined)
+            throw new Error("版を再取得してください");
 
           await updateStandardListCode(
             selectedStandardCode.id,
             editingStandardListCode.id,
-            values,
+            { ...values, lock_version: editingStandardListCode.lock_version! },
           );
         }
 
@@ -425,6 +490,22 @@ export function StandardCodeMasterPage() {
         await handleReloadStandardListCodes();
       } catch (error) {
         if (error instanceof ApiClientError) {
+          if (error.status === 409 && editingStandardListCode) {
+            try {
+              const response = await fetchStandardListCodes(
+                selectedStandardCode.id,
+              );
+              const latest = response.data.standard_list_masters.find(
+                (item) => item.id === editingStandardListCode.id,
+              );
+              if (latest) setItemConflict({ latest, input: values });
+            } catch {
+              setStandardListCodeSubmitError(
+                "競合後の再取得に失敗しました。入力を保持したまま再試行してください。",
+              );
+              return;
+            }
+          }
           setStandardListCodeSubmitError(
             error.errorMessages.length > 0
               ? error.errorMessages.join("、")
@@ -724,11 +805,25 @@ export function StandardCodeMasterPage() {
           usagePlaces={usagePlaces}
           isSubmitting={isSubmitting}
           errorMessage={standardCodeSubmitError}
+          conflict={
+            codeConflict && (
+              <StandardCodeConflict
+                input={codeConflict.input}
+                latest={{ ...codeConflict.latest }}
+                onAccept={() => {
+                  setEditingStandardCode(codeConflict.latest);
+                  setCodeConflict(null);
+                  setStandardCodeSubmitError(null);
+                }}
+              />
+            )
+          }
           onOpenChange={(open) => {
             setStandardCodeDialogOpen(open);
 
             if (!open) {
               setEditingStandardCode(null);
+              setCodeConflict(null);
             }
           }}
           onSubmit={handleSubmitStandardCode}
@@ -744,11 +839,25 @@ export function StandardCodeMasterPage() {
           standardListCode={editingStandardListCode}
           isSubmitting={isSubmitting}
           errorMessage={standardListCodeSubmitError}
+          conflict={
+            itemConflict && (
+              <StandardCodeConflict
+                input={itemConflict.input}
+                latest={{ ...itemConflict.latest }}
+                onAccept={() => {
+                  setEditingStandardListCode(itemConflict.latest);
+                  setItemConflict(null);
+                  setStandardListCodeSubmitError(null);
+                }}
+              />
+            )
+          }
           onOpenChange={(open) => {
             setStandardListCodeDialogOpen(open);
 
             if (!open) {
               setEditingStandardListCode(null);
+              setItemConflict(null);
             }
           }}
           onSubmit={handleSubmitStandardListCode}
