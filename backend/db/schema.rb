@@ -15,6 +15,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_050000) do
   enable_extension "btree_gist"
   enable_extension "pg_catalog.plpgsql"
 
+  create_table "customer_creation_requests", force: :cascade do |t|
+    t.bigint "staff_id", null: false
+    t.bigint "customer_id", null: false
+    t.string "key_digest", null: false
+    t.string "request_digest", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["customer_id"], name: "index_customer_creation_requests_on_customer_id"
+    t.index ["staff_id", "key_digest"], name: "index_customer_creation_requests_on_staff_id_and_key_digest", unique: true
+    t.index ["staff_id"], name: "index_customer_creation_requests_on_staff_id"
+  end
+
   create_table "customer_detail_selections", force: :cascade do |t|
     t.bigint "customer_id", null: false
     t.bigint "standard_list_master_id", null: false
@@ -215,6 +227,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_050000) do
     t.check_constraint "guest_count > 0", name: "check_reservations_guest_count_positive"
     t.check_constraint "lock_version >= 0", name: "check_reservations_lock_version_non_negative"
     t.exclusion_constraint "customer_id WITH =, tsrange(starts_at, ends_at, '[)'::text) WITH &&", where: "(customer_id IS NOT NULL) AND (canceled_at IS NULL)", using: :gist, name: "exclude_active_customer_reservation_overlaps"
+  end
+
+  create_table "restaurant_master_creation_requests", force: :cascade do |t|
+    t.bigint "staff_id", null: false
+    t.bigint "restaurant_master_id", null: false
+    t.string "key_digest", null: false
+    t.string "request_digest", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["restaurant_master_id"], name: "idx_on_restaurant_master_id_78e902f89b"
+    t.index ["staff_id", "key_digest"], name: "idx_seat_creation_staff_key", unique: true
+    t.index ["staff_id"], name: "index_restaurant_master_creation_requests_on_staff_id"
   end
 
   create_table "restaurant_masters", force: :cascade do |t|
@@ -475,6 +499,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_050000) do
     t.check_constraint "usage_place_id IS NULL OR system_key IS NULL", name: "standard_master_custom_usage_only"
   end
 
+  add_foreign_key "customer_creation_requests", "customers"
+  add_foreign_key "customer_creation_requests", "staffs"
   add_foreign_key "customer_detail_selections", "customers"
   add_foreign_key "customer_detail_selections", "standard_list_masters"
   add_foreign_key "customer_rf_rank_results", "customers"
@@ -503,6 +529,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_050000) do
   add_foreign_key "reservations", "standard_list_masters", column: "requested_restaurant_master_type_id"
   add_foreign_key "reservations", "standard_list_masters", column: "reservation_route_id"
   add_foreign_key "reservations", "standard_list_masters", column: "reservation_status_id"
+  add_foreign_key "restaurant_master_creation_requests", "restaurant_masters"
+  add_foreign_key "restaurant_master_creation_requests", "staffs"
   add_foreign_key "restaurant_masters", "staffs", column: "created_by_staff_id"
   add_foreign_key "restaurant_masters", "staffs", column: "updated_by_staff_id"
   add_foreign_key "restaurant_masters", "standard_list_masters", column: "restaurant_master_type_id"
