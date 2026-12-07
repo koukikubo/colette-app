@@ -1197,4 +1197,46 @@ describe("EditReservationFormContainer", () => {
       }),
     ).not.toBeInTheDocument();
   });
+  it("更新結果不明後のCSRF422では元の版・本文を保持し、再試行で確定する", async () => {
+    const reservation = createReservation({
+      id: 30,
+      guest_count: 3,
+      lock_version: 4,
+    });
+    mocks.useReservation.mockReturnValue({
+      reservation,
+      isLoading: false,
+      errorMessage: null,
+    });
+    mocks.updateReservation
+      .mockReset()
+      .mockRejectedValueOnce(new TypeError("lost response"))
+      .mockRejectedValueOnce(new ApiClientError("CSRF拒否", 422, []))
+      .mockResolvedValueOnce({ data: { reservation } });
+    render(<EditReservationFormContainer reservationId={30} />);
+    const count = screen.getByRole("spinbutton", { name: /人数/ });
+    await userEvent.clear(count);
+    await userEvent.type(count, "4");
+    await userEvent.click(screen.getByRole("button", { name: "予約を更新" }));
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "更新する",
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "前回の更新を再試行" }),
+    );
+    await screen.findByText("CSRF拒否");
+    expect(count).toBeDisabled();
+    expect(count).toHaveValue(4);
+    expect(mocks.updateReservation.mock.calls[1]).toEqual(
+      mocks.updateReservation.mock.calls[0],
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "前回の更新を再試行" }),
+    );
+    expect(mocks.updateReservation.mock.calls[2]).toEqual(
+      mocks.updateReservation.mock.calls[0],
+    );
+  });
 });
