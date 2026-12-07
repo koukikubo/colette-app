@@ -230,7 +230,12 @@ function NewReservationFormContent(
         reservationStatuses={reservationStatuses}
         onSubmit={() => void handleSubmit()}
         errorMessage={errorMessage}
-        isSubmitting={isSubmitting || created || props.options.isLoading || Boolean(props.options.errorMessage)}
+        isSubmitting={
+          isSubmitting ||
+          created ||
+          props.options.isLoading ||
+          Boolean(props.options.errorMessage)
+        }
         readOnly={hasUncertainAttempt}
         customerQuery={customerQuery}
         customers={customers}
