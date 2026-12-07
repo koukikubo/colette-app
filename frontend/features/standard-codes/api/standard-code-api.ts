@@ -31,8 +31,16 @@ export type NextStandardCodeResponse = ApiSuccessResponse<{
 }>;
 
 // 基本コード一覧の取得
-export function fetchStandardCodes(signal?: AbortSignal) {
-  return apiFetch<StandardCodesResponse>("/api/v1/standard_masters", {
+export function fetchStandardCodes(
+  signal?: AbortSignal,
+  systemKeys?: readonly string[],
+) {
+  if (systemKeys?.length === 0)
+    throw new Error("業務キーを1件以上指定してください");
+  const query = new URLSearchParams();
+  systemKeys?.forEach((key) => query.append("system_keys[]", key));
+  const suffix = query.size ? `?${query}` : "";
+  return apiFetch<StandardCodesResponse>(`/api/v1/standard_masters${suffix}`, {
     cache: "no-store",
     signal,
   });

@@ -7,6 +7,15 @@ class Api::V1::StandardMastersController < Api::V1::BaseController
       .includes(:usage_place, :standard_list_masters)
       .ordered
 
+    # 全件取得の既存契約は維持し、入力画面だけ必要な用途へ絞れるようにする。
+    if params.key?(:system_keys)
+      keys = params[:system_keys]
+      unless keys.is_a?(Array) && keys.length.between?(1, 20) && keys.all? { |key| key.is_a?(String) && key.match?(/\A[a-z][a-z0-9_]{0,63}\z/) }
+        raise ActionController::BadRequest, "system_keysは1〜20件の業務キー配列で指定してください"
+      end
+      standard_masters = standard_masters.where(system_key: keys.uniq)
+    end
+
     render_success(
       data: {
         usage_places: StandardCodeUsagePlace.ordered.map { |place| place.slice(:id, :key, :name, :description) },

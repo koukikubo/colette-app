@@ -46,7 +46,9 @@ export function RfRankColorSettingsSection({
       setErrorMessage(null);
 
       try {
-        const response = await fetchStandardCodes(controller.signal);
+        const response = await fetchStandardCodes(controller.signal, [
+          "rf_rank",
+        ]);
         if (controller.signal.aborted) return;
 
         const rfRankMaster = response.data.standard_masters.find(
