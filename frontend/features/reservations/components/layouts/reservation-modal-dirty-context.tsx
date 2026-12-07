@@ -11,7 +11,9 @@ export const ReservationModalDirtyContext = createContext<
 // 通常ページでも同じフックでリンク・Back・再読み込みを保護する。
 export function useReservationModalDirty(dirty: boolean, pending = false) {
   const notify = useContext(ReservationModalDirtyContext);
-  const guard = useMutationDraftGuard(dirty, pending);
+  const guard = useMutationDraftGuard(dirty, pending, {
+    cleanupWhenSettled: true,
+  });
   useEffect(() => {
     notify?.(guard);
     return () => notify?.(null);

@@ -64,6 +64,7 @@ export function PendingCheckoutList({ targetDate }: { targetDate: string }) {
   const guard = useMutationDraftGuard(
     selected.length > 0 || batch.length > 0,
     busy || uncertain || (started && retryable),
+    { cleanupWhenSettled: true },
   );
   const tentativeCount = batch.filter(
     (item) => item.reservation.reservation_status?.code === "tentative",

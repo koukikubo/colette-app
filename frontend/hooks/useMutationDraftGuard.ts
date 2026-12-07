@@ -11,31 +11,74 @@ import {
 export function useMutationDraftGuard(
   dirty: boolean,
   pending: boolean,
-  options: { dialog?: boolean } = {},
+  options: { dialog?: boolean; cleanupWhenSettled?: boolean } = {},
 ) {
   const token = useRef(crypto.randomUUID());
   const originalUrl = useRef("");
   const unregister = useRef<(() => void) | null>(null);
   const dialog = options.dialog ?? false;
+  const cleanupWhenSettled = options.cleanupWhenSettled ?? false;
+  const cleaning = useRef(false);
+  const afterCleanup = useRef<(() => void) | null>(null);
+  const mounted = useRef(true);
   const state = useRef({ dirty: false, pending: false });
   const guarded = useRef(false),
     restoring = useRef(false),
     leaving = useRef(false);
   const [message, setMessage] = useState("");
+  // 履歴解消のpopが届くまで新しい保護履歴を積まない。直後の操作は解消後に保護する。
+  function ensureHistoryEntry() {
+    if (
+      !mounted.current ||
+      leaving.current ||
+      guarded.current ||
+      cleaning.current ||
+      (!state.current.dirty && !state.current.pending)
+    )
+      return;
+    window.history.pushState(
+      { ...window.history.state, coletteMutationGuard: token.current },
+      "",
+      window.location.href,
+    );
+    originalUrl.current = window.location.href;
+    guarded.current = true;
+    unregister.current = registerHistoryGuard(token.current);
+  }
+  function cleanupHistory(after?: () => void) {
+    if (after) afterCleanup.current = after;
+    if (cleaning.current) return;
+    cleaning.current = true;
+    unregister.current?.();
+    unregister.current = null;
+    removeGuardHistoryEntry(() => {
+      guarded.current = false;
+      cleaning.current = false;
+      const action = afterCleanup.current;
+      afterCleanup.current = null;
+      if (action) action();
+      else ensureHistoryEntry();
+    });
+  }
+  const syncHistory = useRef({ ensureHistoryEntry, cleanupHistory });
+  useEffect(() => {
+    syncHistory.current = { ensureHistoryEntry, cleanupHistory };
+  });
   useEffect(() => {
     if (leaving.current) return;
     state.current = { dirty, pending };
-    if ((dirty || pending) && !guarded.current) {
-      window.history.pushState(
-        { ...window.history.state, coletteMutationGuard: token.current },
-        "",
-        window.location.href,
-      );
-      originalUrl.current = window.location.href;
-      guarded.current = true;
-      unregister.current = registerHistoryGuard(token.current);
-    }
-  }, [dirty, pending]);
+    if (
+      !dirty &&
+      !pending &&
+      cleanupWhenSettled &&
+      guarded.current &&
+      !cleaning.current &&
+      window.history.state?.coletteMutationGuard === token.current
+    ) {
+      // 来店結果などの保存が確定したら同一URLの保護履歴を残さず、編集へのreplaceを妨げない。
+      syncHistory.current.cleanupHistory();
+    } else syncHistory.current.ensureHistoryEntry();
+  }, [dirty, pending, cleanupWhenSettled]);
   function allowDiscard() {
     if (state.current.pending) {
       setMessage(
@@ -53,6 +96,8 @@ export function useMutationDraftGuard(
     allow.current = allowDiscard;
   });
   useEffect(() => {
+    mounted.current = true;
+    const guardToken = token.current;
     const unload = (event: BeforeUnloadEvent) => {
       if (leaving.current || (!state.current.dirty && !state.current.pending))
         return;
@@ -112,6 +157,7 @@ export function useMutationDraftGuard(
     window.addEventListener("popstate", pop);
     document.addEventListener("click", link, true);
     return () => {
+      mounted.current = false;
       unregister.current?.();
       unregister.current = null;
       window.removeEventListener("beforeunload", unload);
@@ -123,7 +169,7 @@ export function useMutationDraftGuard(
         dialog &&
         guarded.current &&
         window.location.href === originalUrl.current &&
-        window.history.state?.coletteMutationGuard === token.current
+        window.history.state?.coletteMutationGuard === guardToken
       ) {
         removeGuardHistoryEntry();
       }
@@ -135,16 +181,13 @@ export function useMutationDraftGuard(
     release: (after?: () => void) => {
       leaving.current = true;
       state.current = { dirty: false, pending: false };
-      // モーダル成功時は保護用の同一URLを解消してから、本来の戻る操作を行う。
       if (
         after &&
-        guarded.current &&
-        window.history.state?.coletteMutationGuard === token.current
+        (cleaning.current ||
+          (guarded.current &&
+            window.history.state?.coletteMutationGuard === token.current))
       ) {
-        guarded.current = false;
-        unregister.current?.();
-        unregister.current = null;
-        removeGuardHistoryEntry(after);
+        syncHistory.current.cleanupHistory(after);
       } else after?.();
     },
   };

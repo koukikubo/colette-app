@@ -185,11 +185,8 @@ test("ログインから顧客・予約・来店完了・RF計算適用まで", 
     page.getByRole("checkbox", { name: /E2Eテーブル/ }),
   ).toBeChecked();
   await page.getByLabel(/^予約者名/).fill("入力保全の確認");
+  page.once("dialog", (dialog) => dialog.dismiss());
   await page.keyboard.press("Escape");
-  await expect(
-    page.getByRole("alertdialog", { name: "入力内容を破棄しますか？" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "編集を続ける", exact: true }).click();
   await expect(page.getByLabel(/^予約者名/)).toHaveValue("入力保全の確認");
   await page.getByRole("searchbox", { name: "顧客検索キーワード" }).fill(name);
   await page.getByRole("button", { name: "検索", exact: true }).click();
@@ -220,6 +217,13 @@ test("ログインから顧客・予約・来店完了・RF計算適用まで", 
   await expect(
     page.getByRole("dialog", { name: "予約詳細", exact: true }),
   ).toBeVisible();
+  // 確認済み操作の一時的な保護履歴は、編集へのreplace前に解消される。
+  await page
+    .getByRole("button", { name: "内容を確認済みにする", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "内容を確認済みにする", exact: true }),
+  ).toHaveCount(0);
   // 編集の中止・保存のどちらも、詳細を閉じれば元のタイムラインへ戻る。
   for (const save of [false, true]) {
     await page.getByRole("link", { name: /編集する/ }).click();

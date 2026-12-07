@@ -94,3 +94,46 @@ it("子のBack承認後は親の保護履歴も読み飛ばして元のページ
   window.dispatchEvent(new PopStateEvent("popstate"));
   expect(back).toHaveBeenCalledTimes(2);
 });
+
+it("予約操作が確定すると保護履歴を解消し、解消中の次の操作を再び保護する", async () => {
+  window.history.replaceState({}, "", "/reservations/detail/1");
+  const back = vi.spyOn(history, "back").mockImplementation(() => {});
+  const push = vi.spyOn(history, "pushState");
+  const view = renderHook(
+    ({ pending }) =>
+      useMutationDraftGuard(false, pending, { cleanupWhenSettled: true }),
+    { initialProps: { pending: true } },
+  );
+  expect(push).toHaveBeenCalledTimes(1);
+  view.rerender({ pending: false });
+  expect(back).toHaveBeenCalledTimes(1);
+  view.rerender({ pending: true });
+  expect(push).toHaveBeenCalledTimes(1);
+  window.history.replaceState({}, "", "/reservations/detail/1");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(push).toHaveBeenCalledTimes(2);
+  const unload = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(unload);
+  expect(unload.defaultPrevented).toBe(true);
+});
+
+it("確定済み履歴の解消中に保存成功の移動が来ても履歴を二重に戻さない", async () => {
+  window.history.replaceState({}, "", "/reservations/new");
+  const back = vi.spyOn(history, "back").mockImplementation(() => {});
+  const view = renderHook(
+    ({ pending }) =>
+      useMutationDraftGuard(false, pending, { cleanupWhenSettled: true }),
+    { initialProps: { pending: true } },
+  );
+  view.rerender({ pending: false });
+  const navigate = vi.fn();
+  view.result.current.release(navigate);
+  expect(back).toHaveBeenCalledTimes(1);
+  expect(navigate).not.toHaveBeenCalled();
+  window.history.replaceState({}, "", "/reservations/new");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(navigate).toHaveBeenCalledTimes(1);
+  expect(back).toHaveBeenCalledTimes(1);
+});
