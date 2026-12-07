@@ -100,7 +100,8 @@ class Api::V1::Rf::CalculationRunsController <
     render_error(
       message: "RFランクを計算できません",
       errors: [ error.message ],
-      status: :unprocessable_content
+      status: :unprocessable_content,
+      code: "rf_calculation_rejected"
     )
   end
 

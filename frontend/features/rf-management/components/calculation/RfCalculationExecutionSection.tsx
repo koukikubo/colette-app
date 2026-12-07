@@ -159,8 +159,9 @@ function RfCalculationExecutionForm({
       // 結果不明後のCSRF等の事前拒否では、元の保存結果が判明しない。
       const definitive =
         error instanceof ApiClientError &&
-        !uncertain &&
-        [400, 401, 403, 404, 409, 422].includes(error.status);
+        ((error.status === 422 && error.code === "rf_calculation_rejected") ||
+          (!uncertain &&
+            [400, 401, 403, 404, 409, 422].includes(error.status)));
       setUncertain(!definitive);
       if (definitive) {
         operation.current = null;
