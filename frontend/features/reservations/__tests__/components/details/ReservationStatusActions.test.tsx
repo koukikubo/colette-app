@@ -245,7 +245,9 @@ describe("ReservationStatusActions", () => {
       />,
     );
     await user.click(screen.getByRole("button", { name: "退店済にする" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("保存済み");
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("保存済み"),
+    );
     expect(
       screen.queryByRole("button", { name: "同じ操作を再試行" }),
     ).not.toBeInTheDocument();
@@ -377,4 +379,35 @@ it("来店結果の結果不明後に認証拒否されても同じ入力とキ�
     mocks.cancelReservation.mock.calls[0],
   );
   link.remove();
+});
+
+it("結果不明後もキー照合済みの業務検証422なら入力を修正できる", async () => {
+  const reservation = createReservation({
+    completed_at: "2026-09-08T20:00:00+09:00",
+  });
+  mocks.correctReservationResult
+    .mockReset()
+    .mockRejectedValueOnce(new ApiClientError("不明", 502))
+    .mockRejectedValueOnce(
+      new ApiClientError(
+        "席が使用されています",
+        422,
+        [],
+        "reservation_result_rejected",
+      ),
+    );
+  render(<ReservationStatusActions reservation={reservation} />);
+  await userEvent.click(screen.getByRole("button", { name: "来店結果を訂正" }));
+  await userEvent.selectOptions(
+    screen.getByLabelText("訂正後の来店結果"),
+    "pending",
+  );
+  await userEvent.type(screen.getByLabelText("訂正理由（必須）"), "訂正します");
+  await userEvent.click(screen.getByRole("button", { name: "確定する" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "同じ操作を再試行" }),
+  );
+  expect(screen.getByLabelText("訂正理由（必須）")).toBeEnabled();
+  expect(screen.getByLabelText("訂正理由（必須）")).toHaveValue("訂正します");
+  expect(screen.getByText("席が使用されています")).toBeVisible();
 });

@@ -196,6 +196,7 @@ RSpec.describe "Api::V1::RfCalculationRuns",
         :unprocessable_content
       )
 
+      expect(response_body["code"]).to eq("rf_calculation_rejected")
       expect(response_body["message"])
         .to eq("RFランクを計算できません")
     end
