@@ -1,3 +1,4 @@
+import { StrictMode, type ReactNode } from "react";
 import { renderHook } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { useMutationDraftGuard } from "../useMutationDraftGuard";
@@ -93,4 +94,21 @@ it("子のBack承認後は親の保護履歴も読み飛ばして元のページ
   expect(back).toHaveBeenCalledTimes(1);
   window.dispatchEvent(new PopStateEvent("popstate"));
   expect(back).toHaveBeenCalledTimes(2);
+});
+
+it("StrictModeで結果不明のガードが再設定されてもBackを拒否する", () => {
+  // 前ケースでbackをモックした際の、非同期cleanupイベントを完了する。
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  const forward = vi
+    .spyOn(window.history, "forward")
+    .mockImplementation(() => {});
+  const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+  renderHook(() => useMutationDraftGuard(false, true), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <StrictMode>{children}</StrictMode>
+    ),
+  });
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  expect(forward).toHaveBeenCalledTimes(1);
+  expect(back).not.toHaveBeenCalled();
 });
