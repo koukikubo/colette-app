@@ -10,10 +10,22 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_040000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gist"
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "customer_creation_requests", force: :cascade do |t|
+    t.bigint "staff_id", null: false
+    t.bigint "customer_id", null: false
+    t.string "key_digest", null: false
+    t.string "request_digest", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["customer_id"], name: "index_customer_creation_requests_on_customer_id"
+    t.index ["staff_id", "key_digest"], name: "index_customer_creation_requests_on_staff_id_and_key_digest", unique: true
+    t.index ["staff_id"], name: "index_customer_creation_requests_on_staff_id"
+  end
 
   create_table "customer_detail_selections", force: :cascade do |t|
     t.bigint "customer_id", null: false
@@ -473,6 +485,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_000000) do
     t.check_constraint "usage_place_id IS NULL OR system_key IS NULL", name: "standard_master_custom_usage_only"
   end
 
+  add_foreign_key "customer_creation_requests", "customers"
+  add_foreign_key "customer_creation_requests", "staffs"
   add_foreign_key "customer_detail_selections", "customers"
   add_foreign_key "customer_detail_selections", "standard_list_masters"
   add_foreign_key "customer_rf_rank_results", "customers"
