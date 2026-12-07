@@ -41,7 +41,10 @@ export function RestaurantMasterMasterPage() {
   React.useEffect(() => {
     let cancelled = false;
 
-    void Promise.all([fetchRestaurantMasters(), fetchStandardCodes()])
+    void Promise.all([
+      fetchRestaurantMasters(),
+      fetchStandardCodes(undefined, ["restaurant_master_type"]),
+    ])
       .then(([RestaurantMastersResponse, standardCodesResponse]) => {
         if (cancelled) return;
 
@@ -126,12 +129,14 @@ export function RestaurantMasterMasterPage() {
           </p>
         )}
         <PermissionGate resource="masters">
-          <RestaurantMasterCreateDialog
-            open={isCreateDialogOpen}
-            onOpenChange={setIsCreateDialogOpen}
-            tableTypeOptions={RestaurantMasterTypes}
-            onCreated={refreshRestaurantMasters}
-          />
+          {isCreateDialogOpen && (
+            <RestaurantMasterCreateDialog
+              open={isCreateDialogOpen}
+              onOpenChange={setIsCreateDialogOpen}
+              tableTypeOptions={RestaurantMasterTypes}
+              onCreated={refreshRestaurantMasters}
+            />
+          )}
         </PermissionGate>
       </div>
 
