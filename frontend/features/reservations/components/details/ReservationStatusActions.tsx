@@ -159,8 +159,10 @@ function ReservationStatusActionsContent({
     } catch (error) {
       const definitiveConflict =
         error instanceof ApiClientError &&
-        error.status === 409 &&
-        error.code === "reservation_result_conflict";
+        ((error.status === 409 &&
+          error.code === "reservation_result_conflict") ||
+          (error.status === 422 &&
+            error.code === "reservation_result_rejected"));
       const ambiguous =
         (uncertain && !definitiveConflict) ||
         !(error instanceof ApiClientError) ||
