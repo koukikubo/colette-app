@@ -195,3 +195,15 @@ describe("選択予約の一括処理", () => {
     expect(api.noShowReservation).toHaveBeenCalledTimes(1);
   });
 });
+
+it("結果不明後もキー照合済みの業務検証422は確定した失敗として選び直せる", async () => {
+  const items = prepareBulkResults([createReservation()], "checkout");
+  items[0].status = "uncertain";
+  api.completeReservation.mockRejectedValueOnce(
+    new ApiClientError("業務検証", 422, [], "reservation_result_rejected"),
+  );
+  const result = await executeBulkResults(items, "checkout", vi.fn());
+  expect(result[0].status).toBe("failed");
+  await executeBulkResults(result, "checkout", vi.fn());
+  expect(api.completeReservation).toHaveBeenCalledTimes(1);
+});
