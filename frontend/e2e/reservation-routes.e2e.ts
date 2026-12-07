@@ -38,10 +38,10 @@ test("予約ルーティングの直接表示と空き枠", async ({ page }) => 
     path: "test-results/reservation-timeline-main.png",
     fullPage: true,
   });
-  let failedOptions = false;
+  let retryOptions = false;
   await page.route("**/api/v1/standard_masters*", async (route) => {
-    if (!failedOptions && route.request().method() === "GET") {
-      failedOptions = true;
+    // 開発StrictModeの破棄された初回GETだけで障害を消費しない。
+    if (!retryOptions && route.request().method() === "GET") {
       return route.fulfill({
         status: 503,
         contentType: "application/json",
@@ -57,9 +57,13 @@ test("予約ルーティングの直接表示と空き枠", async ({ page }) => 
   await page
     .getByRole("link", { name: /^E2Eテーブル .*17:00から予約を登録$/ })
     .click();
-  await page
-    .getByRole("button", { name: "選択肢を再取得", exact: true })
-    .click();
+  const retryOptionsButton = page.getByRole("button", {
+    name: "選択肢を再取得",
+    exact: true,
+  });
+  await expect(retryOptionsButton).toBeVisible();
+  retryOptions = true;
+  await retryOptionsButton.click();
   await page.unroute("**/api/v1/standard_masters*");
 
   await expect(
