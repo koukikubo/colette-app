@@ -189,6 +189,17 @@ export function useMutationDraftGuard(
   return {
     message,
     allowDiscard,
+    // 成功後に所有者が消える場合も、保護履歴を解消してから親へ通知する。
+    settle: (after: () => void) => {
+      state.current = { dirty: false, pending: false };
+      if (
+        cleaning.current ||
+        (guarded.current &&
+          window.history.state?.coletteMutationGuard === token.current)
+      ) {
+        syncHistory.current.cleanupHistory(after);
+      } else after();
+    },
     release: (after?: () => void) => {
       leaving.current = true;
       state.current = { dirty: false, pending: false };

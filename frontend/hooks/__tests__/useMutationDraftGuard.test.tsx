@@ -1,5 +1,5 @@
 import { StrictMode, type ReactNode } from "react";
-import { renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { useMutationDraftGuard } from "../useMutationDraftGuard";
 import { useCustomerDetailDraftGuard } from "@/features/customers/components/detail/useCustomerDetailDraftGuard";
@@ -182,4 +182,19 @@ it("確定後の履歴解消中にクリックしたリンクは解消後に一�
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(navigate).toHaveBeenCalledTimes(1);
   link.remove();
+});
+
+it("保存成功で所有者を閉じる通知は保護履歴の解消後に実行する", async () => {
+  const back = vi.spyOn(history, "back").mockImplementation(() => {});
+  const done = vi.fn();
+  const view = renderHook(() =>
+    useMutationDraftGuard(false, true, { cleanupWhenSettled: true }),
+  );
+  act(() => view.result.current.settle(done));
+  expect(back).toHaveBeenCalledTimes(1);
+  expect(done).not.toHaveBeenCalled();
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await waitFor(() => expect(done).toHaveBeenCalledOnce());
+  view.unmount();
+  expect(back).toHaveBeenCalledTimes(1);
 });

@@ -87,15 +87,17 @@ function ReservationStatusActionsContent({
 
   // 保存成功後の再取得失敗を、保存失敗として再送させない。
   function refreshAfterSave() {
-    try {
-      window.dispatchEvent(new Event("colette:reservations-changed"));
-      onStatusChanged?.();
-      router.refresh();
-    } catch {
-      setNotice(
-        "保存済みです。画面を再読み込みして最新情報を確認してください。",
-      );
-    }
+    guard.settle(() => {
+      try {
+        window.dispatchEvent(new Event("colette:reservations-changed"));
+        onStatusChanged?.();
+        router.refresh();
+      } catch {
+        setNotice(
+          "保存済みです。画面を再読み込みして最新情報を確認してください。",
+        );
+      }
+    });
   }
 
   // 応答を受け取れない場合は入力・版・キーを固定し、同じ操作だけを再送する。
