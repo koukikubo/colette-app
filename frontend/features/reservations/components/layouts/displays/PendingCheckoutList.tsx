@@ -65,7 +65,11 @@ export function PendingCheckoutList({ targetDate }: { targetDate: string }) {
     selected.length > 0 || batch.length > 0,
     busy || uncertain || (started && retryable),
     // 未保存の選択を破棄して別画面へ移る場合も、同一URLの保護履歴を残さない。
-    { cleanupWhenSettled: true, cleanupBeforeNavigation: true },
+    {
+      cleanupWhenSettled: true,
+      cleanupBeforeNavigation: true,
+      retainedScopeKey: targetDate,
+    },
   );
   const tentativeCount = batch.filter(
     (item) => item.reservation.reservation_status?.code === "tentative",
