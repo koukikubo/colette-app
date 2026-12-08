@@ -4,6 +4,62 @@ import { expect, it, vi } from "vitest";
 import { useMutationDraftGuard } from "../useMutationDraftGuard";
 import { useCustomerDetailDraftGuard } from "@/features/customers/components/detail/useCustomerDetailDraftGuard";
 
+it("後から積まれた日付から自分の保護履歴へ戻っても離脱扱いにしない", () => {
+  window.history.replaceState({}, "", "/reservations?date=2026-09-08");
+  const back = vi.spyOn(history, "back").mockImplementation(() => {});
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  const view = renderHook(
+    ({ date, pending }) =>
+      useMutationDraftGuard(true, pending, { retainedScopeKey: date }),
+    {
+      initialProps: { date: "2026-09-08", pending: false },
+    },
+  );
+  const sentinel = window.history.state;
+  window.history.pushState({}, "", "/reservations?date=2026-09-09");
+  view.rerender({ date: "2026-09-09", pending: false });
+  window.history.replaceState(sentinel, "", "/reservations?date=2026-09-08");
+  act(() =>
+    window.dispatchEvent(new PopStateEvent("popstate", { state: sentinel })),
+  );
+  expect(back).not.toHaveBeenCalled();
+  expect(confirm).not.toHaveBeenCalled();
+  view.rerender({ date: "2026-09-08", pending: true });
+  const unload = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(unload);
+  expect(unload.defaultPrevented).toBe(true);
+});
+
+it("Back承認後も同じ画面が別日付で残れば新しい保存結果不明を保護する", () => {
+  window.history.replaceState({}, "", "/reservations?date=2026-09-09");
+  const back = vi.spyOn(history, "back").mockImplementation(() => {});
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const view = renderHook(
+    ({ date, pending }) =>
+      useMutationDraftGuard(true, pending, {
+        retainedScopeKey: date,
+      }),
+    { initialProps: { date: "2026-09-09", pending: false } },
+  );
+  window.history.replaceState({}, "", "/reservations?date=2026-09-09");
+  act(() => window.dispatchEvent(new PopStateEvent("popstate", { state: {} })));
+  expect(back).toHaveBeenCalledTimes(1);
+  window.history.replaceState({}, "", "/reservations?date=2026-09-08");
+  act(() => window.dispatchEvent(new PopStateEvent("popstate", { state: {} })));
+  view.rerender({ date: "2026-09-08", pending: false });
+  expect(window.history.state.coletteMutationGuard).toBeTruthy();
+  view.rerender({ date: "2026-09-08", pending: true });
+  const unload = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(unload);
+  expect(unload.defaultPrevented).toBe(true);
+  const forward = vi.spyOn(history, "forward").mockImplementation(() => {});
+  act(() => window.dispatchEvent(new PopStateEvent("popstate", { state: {} })));
+  expect(forward).toHaveBeenCalledOnce();
+  expect(view.result.current.message).toContain(
+    "保存結果を確認できるまで移動できません",
+  );
+});
+
 it("ダイアログ終了時に自分の保護履歴だけを解消する", () => {
   window.history.replaceState({}, "", "/customers");
   const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
