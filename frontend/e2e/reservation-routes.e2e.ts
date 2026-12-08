@@ -96,4 +96,15 @@ test("予約ルーティングの直接表示と空き枠", async ({ page }) => 
   await expect(
     page.getByRole("heading", { name: "お探しのページが見つかりません" }),
   ).toHaveCount(0);
+  // 通常ページで破棄承認したリンクは、Backで同じフォームを二度訪れない。
+  await page.goto("/reservations");
+  await page.goto("/reservations/new");
+  await page.getByLabel(/^予約者名/).fill("破棄する入力");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("link", { name: "顧客管理", exact: true }).click();
+  await expect(page).toHaveURL(/\/customers$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/reservations\/new$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/reservations$/);
 });

@@ -198,3 +198,88 @@ it("保存成功で所有者を閉じる通知は保護履歴の解消後に実�
   view.unmount();
   expect(back).toHaveBeenCalledTimes(1);
 });
+
+it("リンク破棄承認時は保護履歴を消費し、他のハンドラが中止しても再保護する", async () => {
+  window.history.replaceState({}, "", "/reservations/new");
+  const back = vi.spyOn(history, "back").mockImplementation(() => {});
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  renderHook(() =>
+    useMutationDraftGuard(true, false, { cleanupBeforeNavigation: true }),
+  );
+  const anchor = document.createElement("a");
+  anchor.href = "/customers";
+  const cancel = vi.fn((event: Event) => event.preventDefault());
+  anchor.addEventListener("click", cancel);
+  document.body.append(anchor);
+  act(() => anchor.click());
+  expect(back).toHaveBeenCalledTimes(1);
+  expect(cancel).not.toHaveBeenCalled();
+  window.history.replaceState({}, "", "/reservations/new");
+  act(() => window.dispatchEvent(new PopStateEvent("popstate")));
+  await waitFor(() => expect(cancel).toHaveBeenCalledOnce());
+  await waitFor(() =>
+    expect(window.history.state.coletteMutationGuard).toBeTruthy(),
+  );
+  const unload = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(unload);
+  expect(unload.defaultPrevented).toBe(true);
+  anchor.remove();
+});
+
+it("リンク承認後の履歴解消中に保存が始まったら移動を中止して要求を保護する", async () => {
+  window.history.replaceState({}, "", "/reservations/new");
+  vi.spyOn(history, "back").mockImplementation(() => {});
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const view = renderHook(
+    ({ pending }) =>
+      useMutationDraftGuard(true, pending, { cleanupBeforeNavigation: true }),
+    { initialProps: { pending: false } },
+  );
+  const anchor = document.createElement("a");
+  anchor.href = "/customers";
+  const follow = vi.fn((event: Event) => event.preventDefault());
+  anchor.addEventListener("click", follow);
+  document.body.append(anchor);
+  act(() => anchor.click());
+  view.rerender({ pending: true });
+  window.history.replaceState({}, "", "/reservations/new");
+  act(() => window.dispatchEvent(new PopStateEvent("popstate")));
+  await waitFor(() =>
+    expect(window.history.state.coletteMutationGuard).toBeTruthy(),
+  );
+  expect(follow).not.toHaveBeenCalled();
+  expect(view.result.current.message).toContain(
+    "保存結果を確認できるまで移動できません",
+  );
+  anchor.remove();
+});
+
+it("自動の履歴解消中に加えた入力もリンク再開前に破棄確認する", async () => {
+  window.history.replaceState({}, "", "/reservations/new");
+  vi.spyOn(history, "back").mockImplementation(() => {});
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const view = renderHook(
+    ({ dirty, pending }) =>
+      useMutationDraftGuard(dirty, pending, {
+        cleanupWhenSettled: true,
+        cleanupBeforeNavigation: true,
+      }),
+    { initialProps: { dirty: false, pending: true } },
+  );
+  view.rerender({ dirty: false, pending: false });
+  view.rerender({ dirty: true, pending: false });
+  const anchor = document.createElement("a");
+  anchor.href = "/customers";
+  const follow = vi.fn((event: Event) => event.preventDefault());
+  anchor.addEventListener("click", follow);
+  document.body.append(anchor);
+  act(() => anchor.click());
+  window.history.replaceState({}, "", "/reservations/new");
+  act(() => window.dispatchEvent(new PopStateEvent("popstate")));
+  await waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+  expect(follow).not.toHaveBeenCalled();
+  await waitFor(() =>
+    expect(window.history.state.coletteMutationGuard).toBeTruthy(),
+  );
+  anchor.remove();
+});

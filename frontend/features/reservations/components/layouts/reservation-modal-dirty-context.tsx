@@ -13,6 +13,7 @@ export function useReservationModalDirty(dirty: boolean, pending = false) {
   const notify = useContext(ReservationModalDirtyContext);
   const guard = useMutationDraftGuard(dirty, pending, {
     cleanupWhenSettled: true,
+    cleanupBeforeNavigation: true,
   });
   useEffect(() => {
     notify?.(guard);
