@@ -9,20 +9,21 @@ module Rf
       calculation_run.with_lock do
         return calculation_run unless calculation_run.delivery_retryable?
         attempt = calculation_run.enqueue_attempts + 1
-        calculation_run.update!(enqueue_attempts: attempt, enqueue_state: "registering", enqueue_attempted_at: Time.current, enqueue_error: nil)
+        # 配送情報は行ロックで保護し、計算workerが保持する業務用lock_versionを進めない。
+        calculation_run.update_columns(enqueue_attempts: attempt, enqueue_state: "registering", enqueue_attempted_at: Time.current, enqueue_error: nil, updated_at: Time.current)
       end
       begin
         job = RfCalculationRunJob.perform_later(calculation_run.id)
         raise ActiveJob::EnqueueError, "Job registration aborted" unless job
         calculation_run.with_lock do
           next unless calculation_run.enqueue_attempts == attempt
-          calculation_run.update!(enqueue_state: "registered", enqueued_at: Time.current, enqueue_error: nil)
+          calculation_run.update_columns(enqueue_state: "registered", enqueued_at: Time.current, enqueue_error: nil, updated_at: Time.current)
         end
       rescue StandardError
         # Queueの内部例外・接続文字列はレスポンスや履歴へ保存しない。
         calculation_run.with_lock do
           next unless calculation_run.enqueue_attempts == attempt
-          calculation_run.update!(enqueue_state: "failed", enqueue_error: "Job登録を確認できません。同じ履歴から再登録できます。")
+          calculation_run.update_columns(enqueue_state: "failed", enqueue_error: "Job登録を確認できません。同じ履歴から再登録できます。", updated_at: Time.current)
         end
       end
       calculation_run
