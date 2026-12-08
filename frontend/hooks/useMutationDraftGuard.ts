@@ -15,6 +15,7 @@ export function useMutationDraftGuard(
     dialog?: boolean;
     cleanupWhenSettled?: boolean;
     cleanupBeforeNavigation?: boolean;
+    retainedScopeKey?: string;
   } = {},
 ) {
   const token = useRef(crypto.randomUUID());
@@ -23,6 +24,8 @@ export function useMutationDraftGuard(
   const dialog = options.dialog ?? false;
   const cleanupWhenSettled = options.cleanupWhenSettled ?? false;
   const cleanupBeforeNavigation = options.cleanupBeforeNavigation ?? false;
+  const retainedScopeKey = options.retainedScopeKey;
+  const previousScopeKey = useRef(retainedScopeKey);
   const [navigationPending, startNavigation] = useTransition();
   const [navigationAttempt, setNavigationAttempt] = useState(0);
   const navigating = useRef(false);
@@ -75,6 +78,17 @@ export function useMutationDraftGuard(
     syncHistory.current = { ensureHistoryEntry, cleanupHistory };
   });
   useEffect(() => {
+    // 日付間のBack後も同じ一覧が残る場合だけ、新しい画面条件で保護を再開する。
+    // 自分の保護履歴へ戻っただけなら既存履歴を使い、二重に積まない。
+    if (retainedScopeKey !== previousScopeKey.current) {
+      previousScopeKey.current = retainedScopeKey;
+      if (retainedScopeKey !== undefined && leaving.current) {
+        leaving.current = false;
+        guarded.current = false;
+        restoring.current = false;
+        navigating.current = false;
+      }
+    }
     if (leaving.current) return;
     state.current = { dirty, pending };
     if (
@@ -88,7 +102,7 @@ export function useMutationDraftGuard(
       // 来店結果などの保存が確定したら同一URLの保護履歴を残さず、編集へのreplaceを妨げない。
       syncHistory.current.cleanupHistory();
     } else syncHistory.current.ensureHistoryEntry();
-  }, [dirty, pending, cleanupWhenSettled]);
+  }, [dirty, pending, cleanupWhenSettled, retainedScopeKey]);
   // リンク先へのtransitionが完了・中止しても同じ画面が残る場合は保護を復元する。
   useEffect(() => {
     if (!navigationPending) {
@@ -203,6 +217,8 @@ export function useMutationDraftGuard(
         restoring.current = false;
         return;
       }
+      // 後から追加された日付から自分の保護履歴へ戻るpopは、画面からの離脱ではない。
+      if (event.state?.coletteMutationGuard === guardToken) return;
       if (!allow.current()) {
         restoring.current = true;
         window.history.forward();
