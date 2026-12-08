@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import {
   isInternalGuardPop,
   registerHistoryGuard,
@@ -11,13 +11,22 @@ import {
 export function useMutationDraftGuard(
   dirty: boolean,
   pending: boolean,
-  options: { dialog?: boolean; cleanupWhenSettled?: boolean } = {},
+  options: {
+    dialog?: boolean;
+    cleanupWhenSettled?: boolean;
+    cleanupBeforeNavigation?: boolean;
+  } = {},
 ) {
   const token = useRef(crypto.randomUUID());
   const originalUrl = useRef("");
   const unregister = useRef<(() => void) | null>(null);
   const dialog = options.dialog ?? false;
   const cleanupWhenSettled = options.cleanupWhenSettled ?? false;
+  const cleanupBeforeNavigation = options.cleanupBeforeNavigation ?? false;
+  const [navigationPending, startNavigation] = useTransition();
+  const [navigationAttempt, setNavigationAttempt] = useState(0);
+  const navigating = useRef(false);
+  const replaying = useRef(false);
   const cleaning = useRef(false);
   const afterCleanup = useRef<(() => void) | null>(null);
   const mounted = useRef(true);
@@ -33,6 +42,7 @@ export function useMutationDraftGuard(
       leaving.current ||
       guarded.current ||
       cleaning.current ||
+      navigating.current ||
       (!state.current.dirty && !state.current.pending)
     )
       return;
@@ -56,8 +66,8 @@ export function useMutationDraftGuard(
       cleaning.current = false;
       const action = afterCleanup.current;
       afterCleanup.current = null;
-      ensureHistoryEntry();
-      action?.();
+      if (action) action();
+      else ensureHistoryEntry();
     });
   }
   const syncHistory = useRef({ ensureHistoryEntry, cleanupHistory });
@@ -79,6 +89,13 @@ export function useMutationDraftGuard(
       syncHistory.current.cleanupHistory();
     } else syncHistory.current.ensureHistoryEntry();
   }, [dirty, pending, cleanupWhenSettled]);
+  // リンク先へのtransitionが完了・中止しても同じ画面が残る場合は保護を復元する。
+  useEffect(() => {
+    if (!navigationPending) {
+      navigating.current = false;
+      syncHistory.current.ensureHistoryEntry();
+    }
+  }, [navigationPending, navigationAttempt]);
   function allowDiscard() {
     if (state.current.pending) {
       setMessage(
@@ -108,9 +125,28 @@ export function useMutationDraftGuard(
       event.preventDefault();
       event.returnValue = "";
     };
+    const resumeLink = (anchor: HTMLAnchorElement, approved = false) => {
+      if (!mounted.current) return;
+      // 履歴解消の間に保存が始まった場合は、古い移動承認で新しい要求を失わせない。
+      if ((state.current.pending || !approved) && !allow.current()) {
+        navigating.current = false;
+        syncHistory.current.ensureHistoryEntry();
+        return;
+      }
+      setNavigationAttempt((value) => value + 1);
+      startNavigation(() => {
+        replaying.current = true;
+        try {
+          anchor.click();
+        } finally {
+          replaying.current = false;
+        }
+      });
+    };
     const link = (event: MouseEvent) => {
       if (
         leaving.current ||
+        replaying.current ||
         event.defaultPrevented ||
         event.button !== 0 ||
         event.metaKey ||
@@ -137,12 +173,26 @@ export function useMutationDraftGuard(
         // 同一URLのBackが到着する前にreplace/pushすると遷移を巻き戻すため、完了後にリンクを再開する。
         event.preventDefault();
         event.stopImmediatePropagation();
-        afterCleanup.current = () => anchor.click();
+        afterCleanup.current = () =>
+          cleanupBeforeNavigation ? resumeLink(anchor) : anchor.click();
         return;
       }
       if (!allow.current()) {
         event.preventDefault();
         event.stopImmediatePropagation();
+        return;
+      }
+      if (
+        cleanupBeforeNavigation &&
+        guarded.current &&
+        window.history.state?.coletteMutationGuard === guardToken &&
+        destination.origin === window.location.origin
+      ) {
+        // 破棄承認後もリンク本来のハンドラを再実行する。中止時はtransition完了後に保護を戻す。
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        navigating.current = true;
+        syncHistory.current.cleanupHistory(() => resumeLink(anchor, true));
       }
       // 確認後に別ハンドラが遷移を中止する場合があるため、リンクでは保護を解除しない。
     };
@@ -185,7 +235,7 @@ export function useMutationDraftGuard(
         removeGuardHistoryEntry();
       }
     };
-  }, [dialog]);
+  }, [dialog, cleanupBeforeNavigation]);
   return {
     message,
     allowDiscard,
