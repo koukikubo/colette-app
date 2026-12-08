@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { renderWithOwner as render, renderWithRole } from "@/test-utils/auth";
 import userEvent from "@testing-library/user-event";
@@ -277,4 +278,43 @@ describe("退店未処理の確認", () => {
       ),
     );
   });
+});
+
+it("未処理予約の選択を破棄して移動すると保護履歴を解消してからリンクを再開する", async () => {
+  window.history.replaceState({}, "", "/reservations?date=2026-09-08");
+  const back = vi.spyOn(history, "back").mockImplementation(() => {});
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const follow = vi.fn((event: React.MouseEvent<HTMLAnchorElement>) =>
+    event.preventDefault(),
+  );
+  fetchList.mockResolvedValue({
+    data: { reservations: [createReservation()] },
+  });
+  render(
+    <>
+      <PendingCheckoutList targetDate="2026-09-08" />
+      <Link href="/customers" onClick={follow}>
+        別画面へ移動
+      </Link>
+    </>,
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "退店未処理の予約を確認" }),
+  );
+  await userEvent.click(
+    await screen.findByRole("checkbox", { name: "山田 太郎を選択" }),
+  );
+  await userEvent.click(screen.getByRole("link", { name: "別画面へ移動" }));
+  expect(back).toHaveBeenCalledTimes(1);
+  expect(follow).not.toHaveBeenCalled();
+  window.history.replaceState({}, "", "/reservations?date=2026-09-08");
+  act(() => window.dispatchEvent(new PopStateEvent("popstate")));
+  await waitFor(() => expect(follow).toHaveBeenCalledOnce());
+  // 他のハンドラが移動を中止した場合も選択を保護し直す。
+  await waitFor(() =>
+    expect(window.history.state.coletteMutationGuard).toBeTruthy(),
+  );
+  expect(
+    screen.getByRole("checkbox", { name: "山田 太郎を選択" }),
+  ).toBeChecked();
 });
