@@ -64,7 +64,8 @@ export function PendingCheckoutList({ targetDate }: { targetDate: string }) {
   const guard = useMutationDraftGuard(
     selected.length > 0 || batch.length > 0,
     busy || uncertain || (started && retryable),
-    { cleanupWhenSettled: true },
+    // 未保存の選択を破棄して別画面へ移る場合も、同一URLの保護履歴を残さない。
+    { cleanupWhenSettled: true, cleanupBeforeNavigation: true },
   );
   const tentativeCount = batch.filter(
     (item) => item.reservation.reservation_status?.code === "tentative",

@@ -973,6 +973,25 @@ test("未処理予約の選択一括処理と応答喪失からの復旧", async
   await page
     .getByRole("checkbox", { name: `${prefix}通常を選択`, exact: true })
     .check();
+  // 選択破棄を承認した移動では、timelineの保護履歴を残してBackを二重化しない。
+  const selectedTimelineUrl = page.url();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("link", { name: "顧客管理", exact: true }).click();
+  await expect(page).toHaveURL(/\/customers$/);
+  await page.goBack();
+  await expect(page).toHaveURL(selectedTimelineUrl);
+  await page.goBack();
+  await expect(page).toHaveURL(
+    new RegExp(`/reservations/new\\?date=${yesterday}$`),
+  );
+  await page.goForward();
+  await expect(page).toHaveURL(selectedTimelineUrl);
+  await page
+    .getByRole("button", { name: "退店未処理の予約を確認", exact: true })
+    .click();
+  await page
+    .getByRole("checkbox", { name: `${prefix}通常を選択`, exact: true })
+    .check();
   await page
     .getByLabel("一括処理の内容", { exact: true })
     .selectOption("cancel");
