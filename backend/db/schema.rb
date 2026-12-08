@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_050000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_053000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gist"
   enable_extension "pg_catalog.plpgsql"
@@ -267,6 +267,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_050000) do
   end
 
   create_table "rf_calculation_runs", force: :cascade do |t|
+    t.string "start_request_digest"
+    t.string "enqueue_state", default: "not_registered", null: false
+    t.datetime "enqueue_attempted_at"
+    t.datetime "enqueued_at"
+    t.string "enqueue_error"
+    t.integer "enqueue_attempts", default: 0, null: false
+    t.index ["started_by_staff_id", "start_request_digest"], name: "idx_rf_run_staff_request", unique: true
+    t.check_constraint "enqueue_state IN ('not_registered','registering','registered','failed')", name: "rf_run_enqueue_state"
     t.bigint "rf_rule_set_id", null: false
     t.bigint "previous_run_id"
     t.bigint "started_by_staff_id"
