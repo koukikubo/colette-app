@@ -73,9 +73,7 @@ describe("退店未処理の確認", () => {
     navigation.pathname = "/reservations";
     window.history.replaceState({}, "", "/reservations?date=2026-09-08");
     view.rerender(content());
-    await user.click(
-      screen.getByRole("button", { name: "選択を解除" }),
-    );
+    await user.click(screen.getByRole("button", { name: "選択を解除" }));
     await user.click(screen.getByRole("checkbox", { name: "山田 太郎を選択" }));
     const unload = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(unload);
