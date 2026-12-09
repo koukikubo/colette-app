@@ -80,6 +80,48 @@ test("社内お知らせを再送・共有し、本人別の未読とカレン�
   await expect(
     page.getByRole("button", { name: "お知らせ 未読0件", exact: true }),
   ).toBeVisible();
+  // 読取だけを401にし、画面上の再認証後に同じ詳細のGETが回復することを確認する。
+  let readAttempts = 0;
+  await page.route(`**/api/v1/notices/${id}`, async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    readAttempts += 1;
+    if (readAttempts === 1)
+      return route.fulfill({
+        status: 401,
+        contentType: "application/json",
+        body: JSON.stringify({
+          status: "error",
+          message: "ログインが必要です",
+          errors: [],
+        }),
+      });
+    await route.continue();
+  });
+  await page.reload();
+  const reauthentication = page
+    .getByRole("dialog")
+    .filter({ hasText: "セッションの再認証" });
+  await reauthentication
+    .getByLabel("パスワード")
+    .fill(process.env.E2E_PASSWORD!);
+  // 同じ担当者の実際のログイン制限は維持し、429の場合だけ解除を待つ。
+  await expect(async () => {
+    const loginResponse = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/v1/staff/login" &&
+        response.request().method() === "POST",
+    );
+    await reauthentication
+      .getByRole("button", { name: "再認証して戻る" })
+      .click();
+    expect((await loginResponse).status()).toBe(200);
+  }).toPass({ intervals: [1000, 5000, 10000], timeout: 75000 });
+  await expect(reauthentication).not.toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: title, exact: true }),
+  ).toBeVisible();
+  expect(readAttempts).toBeGreaterThanOrEqual(2);
+  await page.unroute(`**/api/v1/notices/${id}`);
   const audit = await page.request.get(`/api/v1/notices/${id}/history`);
   expect((await audit.json()).data.pagination.total_count).toBe(1);
   await page.screenshot({
