@@ -8,14 +8,23 @@ import {
 import { useSessionReadRetry } from "./useSessionReadRetry";
 // 条件が変わった時点で旧結果を表示対象から外す。中止した応答は取り込まない。
 export function useApiRead<T>(path: string, reload = 0) {
-  const scope = `${path}:${reload}`;
+  const [revision, setRevision] = useState(0);
+  const scope = `${path}:${reload}:${revision}`;
   const [result, setResult] = useState<{
     key: string;
     scope: string;
     unauthorized: boolean;
+    status: number | null;
     data: T | null;
     error: string;
-  }>({ key: "", scope: "", unauthorized: false, data: null, error: "" });
+  }>({
+    key: "",
+    scope: "",
+    unauthorized: false,
+    status: null,
+    data: null,
+    error: "",
+  });
   // AuthProviderは同じ担当者の再認証成功時だけ通知する。保存系は再送しない。
   const retry = useSessionReadRetry(
     result.scope === scope && result.unauthorized,
@@ -33,6 +42,7 @@ export function useApiRead<T>(path: string, reload = 0) {
             key,
             scope,
             unauthorized: false,
+            status: null,
             data: response.data,
             error: "",
           });
@@ -42,6 +52,7 @@ export function useApiRead<T>(path: string, reload = 0) {
           setResult({
             key,
             scope,
+            status: failure instanceof ApiClientError ? failure.status : null,
             unauthorized:
               failure instanceof ApiClientError &&
               failure.status === 401 &&
@@ -62,5 +73,7 @@ export function useApiRead<T>(path: string, reload = 0) {
     data: isLoading ? null : result.data,
     error: isLoading ? "" : result.error,
     loading: isLoading,
+    errorStatus: isLoading ? null : result.status,
+    retry: () => setRevision((value) => value + 1),
   };
 }

@@ -230,7 +230,12 @@ function NewReservationFormContent(
         reservationStatuses={reservationStatuses}
         onSubmit={() => void handleSubmit()}
         errorMessage={errorMessage}
-        isSubmitting={isSubmitting || created}
+        isSubmitting={
+          isSubmitting ||
+          created ||
+          props.options.isLoading ||
+          Boolean(props.options.errorMessage)
+        }
         readOnly={hasUncertainAttempt}
         customerQuery={customerQuery}
         customers={customers}
@@ -264,8 +269,27 @@ export function NewReservationFormContainer(
   props: NewReservationFormContainerProps,
 ) {
   const options = useReservationFormOptions();
-  if (options.isLoading)
+  if (!options.hasLoaded && options.isLoading)
     return <p role="status">予約の選択肢を読み込んでいます。</p>;
-  if (options.errorMessage) return <p role="alert">{options.errorMessage}</p>;
-  return <NewReservationFormContent {...props} options={options} />;
+  return (
+    <>
+      {options.errorMessage && (
+        <div className="space-y-3 p-4">
+          <p role="alert">{options.errorMessage}</p>
+          {options.errorStatus !== 401 && options.errorStatus !== 403 && (
+            <Button
+              type="button"
+              disabled={options.isLoading}
+              onClick={options.retry}
+            >
+              選択肢を再取得
+            </Button>
+          )}
+        </div>
+      )}
+      {(!options.errorMessage || options.hasLoaded) && (
+        <NewReservationFormContent {...props} options={options} />
+      )}
+    </>
+  );
 }

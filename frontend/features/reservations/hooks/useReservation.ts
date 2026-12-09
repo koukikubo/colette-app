@@ -11,6 +11,8 @@ type UseReservationResult = {
   reservation: Reservation | null;
   isLoading: boolean;
   errorMessage: string | null;
+  errorStatus: number | null;
+  retry: () => void;
 };
 
 // 予約IDを指定して予約情報を取得する。
@@ -20,6 +22,8 @@ export function useReservation(reservationId: number): UseReservationResult {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [unauthorized, setUnauthorized] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const recoveryRevision = useSessionReadRetry(unauthorized);
 
   // 予約IDが変更された場合は、前回の予約情報を破棄して再取得する。
@@ -30,6 +34,7 @@ export function useReservation(reservationId: number): UseReservationResult {
       setIsLoading(true);
       setErrorMessage(null);
       setUnauthorized(false);
+      setErrorStatus(null);
       setReservation(null);
 
       try {
@@ -38,12 +43,14 @@ export function useReservation(reservationId: number): UseReservationResult {
           controller.signal,
         );
 
-        setReservation(response.data.reservation);
+        if (!controller.signal.aborted)
+          setReservation(response.data.reservation);
       } catch (error) {
         // 画面遷移により通信を中断した場合はエラー表示しない。
         if (controller.signal.aborted) return;
 
         if (error instanceof ApiClientError) {
+          setErrorStatus(error.status);
           setUnauthorized(error.status === 401);
           if (error.status === 404) {
             setErrorMessage("指定された予約が見つかりませんでした。");
@@ -67,11 +74,15 @@ export function useReservation(reservationId: number): UseReservationResult {
     return () => {
       controller.abort();
     };
-  }, [reservationId, recoveryRevision]);
+  }, [reservationId, recoveryRevision, revision]);
 
   return {
     reservation,
     isLoading,
     errorMessage,
+    errorStatus,
+    retry: () => {
+      if (!isLoading) setRevision((value) => value + 1);
+    },
   };
 }

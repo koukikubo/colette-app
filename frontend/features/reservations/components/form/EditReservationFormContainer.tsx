@@ -86,6 +86,8 @@ function EditReservationFormContent({
     restaurantMasters,
     isLoading: isOptionsLoading,
     errorMessage: optionsErrorMessage,
+    errorStatus: optionsErrorStatus,
+    retry: retryOptions,
   } = useReservationFormOptions();
 
   const initialValues = buildEditReservationFormValues(baseReservation);
@@ -225,9 +227,16 @@ function EditReservationFormContent({
 
   if (optionsErrorMessage) {
     return (
-      <p className="p-6 text-destructive" role="alert">
-        {optionsErrorMessage}
-      </p>
+      <div className="space-y-3 p-6">
+        <p className="text-destructive" role="alert">
+          {optionsErrorMessage}
+        </p>
+        {optionsErrorStatus !== 401 && optionsErrorStatus !== 403 && (
+          <Button type="button" onClick={retryOptions}>
+            選択肢を再取得
+          </Button>
+        )}
+      </div>
     );
   }
 
@@ -393,7 +402,7 @@ type EditReservationFormContainerProps = {
 export function EditReservationFormContainer({
   reservationId,
 }: EditReservationFormContainerProps) {
-  const { reservation, isLoading, errorMessage } =
+  const { reservation, isLoading, errorMessage, errorStatus, retry } =
     useReservation(reservationId);
 
   if (isLoading) {
@@ -402,9 +411,16 @@ export function EditReservationFormContainer({
 
   if (errorMessage) {
     return (
-      <p className="p-6 text-destructive" role="alert">
-        {errorMessage}
-      </p>
+      <div className="space-y-3 p-6">
+        <p className="text-destructive" role="alert">
+          {errorMessage}
+        </p>
+        {errorStatus !== 401 && errorStatus !== 403 && errorStatus !== 404 && (
+          <Button type="button" onClick={retry}>
+            予約情報を再取得
+          </Button>
+        )}
+      </div>
     );
   }
 
