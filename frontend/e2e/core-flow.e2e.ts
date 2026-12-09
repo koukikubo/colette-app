@@ -1017,6 +1017,30 @@ test("未処理予約の選択一括処理と応答喪失からの復旧", async
     .check();
   // 選択破棄を承認した移動では、timelineの保護履歴を残してBackを二重化しない。
   const selectedTimelineUrl = page.url();
+  // 詳細モーダルの裏に一覧が保持されても、同じ日付へ戻った後の選択を保護する。
+  page.once("dialog", (dialog) => dialog.accept());
+  await page
+    .locator('[data-page-guide="reservation-pending"]')
+    .getByRole("link", { name: new RegExp(`${prefix}通常`) })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "予約詳細", exact: true }),
+  ).toBeVisible();
+  const acceptDetailBack = (dialog: Dialog) => dialog.accept();
+  page.on("dialog", acceptDetailBack);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page).toHaveURL(selectedTimelineUrl);
+  page.off("dialog", acceptDetailBack);
+  await page.getByRole("button", { name: "選択を解除", exact: true }).click();
+  await page
+    .getByRole("checkbox", { name: `${prefix}通常を選択`, exact: true })
+    .check();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByRole("link", { name: "顧客管理", exact: true }).click();
+  await expect(page).toHaveURL(selectedTimelineUrl);
+  await expect(
+    page.getByRole("checkbox", { name: `${prefix}通常を選択`, exact: true }),
+  ).toBeChecked();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("link", { name: "顧客管理", exact: true }).click();
   await expect(page).toHaveURL(/\/customers$/);

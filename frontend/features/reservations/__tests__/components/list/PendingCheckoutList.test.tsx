@@ -2,7 +2,7 @@ import Link from "next/link";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { renderWithOwner as render, renderWithRole } from "@/test-utils/auth";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PendingCheckoutList } from "../../../components/layouts/displays/PendingCheckoutList";
 import { createReservation } from "../../fixtures/reservation-fixtures";
 
@@ -10,6 +10,14 @@ const fetchList = vi.hoisted(() => vi.fn());
 const complete = vi.hoisted(() => vi.fn());
 const cancel = vi.hoisted(() => vi.fn());
 const noShow = vi.hoisted(() => vi.fn());
+const navigation = vi.hoisted(() => ({ pathname: "/reservations" }));
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  usePathname: () => navigation.pathname,
+}));
+beforeEach(() => {
+  navigation.pathname = "/reservations";
+});
 vi.mock("@/features/reservations/api/reservation_api", () => ({
   fetchReservations: fetchList,
   completeReservation: complete,
@@ -18,6 +26,61 @@ vi.mock("@/features/reservations/api/reservation_api", () => ({
 }));
 
 describe("退店未処理の確認", () => {
+  it("詳細モーダルの背景に一覧が残っても、戻った後の新しい選択を保護する", async () => {
+    const user = userEvent.setup();
+    window.history.replaceState({}, "", "/reservations?date=2026-09-08");
+    vi.spyOn(history, "back").mockImplementation(() => {});
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    fetchList.mockResolvedValue({
+      data: { reservations: [createReservation()] },
+    });
+    const content = () => (
+      <>
+        <PendingCheckoutList targetDate="2026-09-08" />
+        <Link
+          href="/reservations/detail/1"
+          onClick={(event) => {
+            event.preventDefault();
+            navigation.pathname = "/reservations/detail/1";
+            window.history.pushState({}, "", navigation.pathname);
+            view.rerender(content());
+          }}
+        >
+          詳細を開く
+        </Link>
+      </>
+    );
+    const view = render(content());
+    await user.click(
+      screen.getByRole("button", { name: "退店未処理の予約を確認" }),
+    );
+    await user.click(
+      await screen.findByRole("checkbox", { name: "山田 太郎を選択" }),
+    );
+    await user.click(screen.getByRole("link", { name: "詳細を開く" }));
+    window.history.replaceState({}, "", "/reservations?date=2026-09-08");
+    act(() =>
+      window.dispatchEvent(new PopStateEvent("popstate", { state: {} })),
+    );
+    await waitFor(() =>
+      expect(navigation.pathname).toBe("/reservations/detail/1"),
+    );
+    // モーダルのBackから同じ日付の一覧へ戻る。元の一覧コンポーネントは保持される。
+    window.history.replaceState({}, "", "/reservations/detail/1");
+    act(() =>
+      window.dispatchEvent(new PopStateEvent("popstate", { state: {} })),
+    );
+    navigation.pathname = "/reservations";
+    window.history.replaceState({}, "", "/reservations?date=2026-09-08");
+    view.rerender(content());
+    await user.click(
+      screen.getByRole("button", { name: "選択を解除" }),
+    );
+    await user.click(screen.getByRole("checkbox", { name: "山田 太郎を選択" }));
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+  });
   it("別日取得の失敗時に前日の行を再表示せず、選択済み予約は保持する", async () => {
     const user = userEvent.setup();
     fetchList.mockImplementation((params) =>
