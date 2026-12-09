@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Dialog, type Page } from "@playwright/test";
 
 // 全体画像で固定ヘッダーが画面途中へ写り込まないよう、撮影前に先頭へ戻す。
 async function captureDashboard(page: Page, path: string) {
@@ -205,11 +205,8 @@ test("ログインから顧客・予約・来店完了・RF計算適用まで", 
     page.getByRole("checkbox", { name: /E2Eテーブル/ }),
   ).toBeChecked();
   await page.getByLabel(/^予約者名/).fill("入力保全の確認");
+  page.once("dialog", (dialog) => dialog.dismiss());
   await page.keyboard.press("Escape");
-  await expect(
-    page.getByRole("alertdialog", { name: "入力内容を破棄しますか？" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "編集を続ける", exact: true }).click();
   await expect(page.getByLabel(/^予約者名/)).toHaveValue("入力保全の確認");
   await page.getByRole("searchbox", { name: "顧客検索キーワード" }).fill(name);
   await page.getByRole("button", { name: "検索", exact: true }).click();
@@ -240,6 +237,13 @@ test("ログインから顧客・予約・来店完了・RF計算適用まで", 
   await expect(
     page.getByRole("dialog", { name: "予約詳細", exact: true }),
   ).toBeVisible();
+  // 確認済み操作の一時的な保護履歴は、編集へのreplace前に解消される。
+  await page
+    .getByRole("button", { name: "内容を確認済みにする", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "内容を確認済みにする", exact: true }),
+  ).toHaveCount(0);
   // 編集の中止・保存のどちらも、詳細を閉じれば元のタイムラインへ戻る。
   for (const save of [false, true]) {
     await page.getByRole("link", { name: /編集する/ }).click();
@@ -951,6 +955,48 @@ test("未処理予約の選択一括処理と応答喪失からの復旧", async
     expect(response.status()).toBe(201);
     bookings.push((await response.json()).data.reservation);
   }
+  // 日付pushで同じ一覧が残っても、Back承認後の新しい選択を保護し続ける。
+  const previousDay = day(2);
+  await page.goto(`/reservations?date=${previousDay}`);
+  await expect(page.getByLabel("予約表示日")).toHaveValue(previousDay);
+  await page.getByRole("button", { name: "翌日", exact: true }).click();
+  await expect(page.getByLabel("予約表示日")).toHaveValue(yesterday);
+  await page
+    .getByRole("button", { name: "退店未処理の予約を確認", exact: true })
+    .click();
+  await page
+    .getByRole("checkbox", { name: `${prefix}通常を選択`, exact: true })
+    .check();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.goBack();
+  await expect(page.getByLabel("予約表示日")).toHaveValue(previousDay);
+  await page.getByRole("button", { name: "選択を解除", exact: true }).click();
+  await page
+    .getByRole("checkbox", { name: `${prefix}過去を選択`, exact: true })
+    .check();
+  const previousDayUrl = page.url();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByRole("link", { name: "顧客管理", exact: true }).click();
+  await expect(page).toHaveURL(previousDayUrl);
+  await expect(
+    page.getByRole("checkbox", { name: `${prefix}過去を選択`, exact: true }),
+  ).toBeChecked();
+  // 選択済みの日の保護履歴へ日付Backで戻る経路でも、所有権を失わない。
+  await page.getByRole("button", { name: "翌日", exact: true }).click();
+  await expect(page.getByLabel("予約表示日")).toHaveValue(yesterday);
+  const acceptDateBack = (dialog: Dialog) => dialog.accept();
+  page.on("dialog", acceptDateBack);
+  await page.goBack();
+  await expect(page.getByLabel("予約表示日")).toHaveValue(previousDay);
+  page.off("dialog", acceptDateBack);
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByRole("link", { name: "顧客管理", exact: true }).click();
+  await expect(page).toHaveURL(previousDayUrl);
+  await expect(
+    page.getByRole("checkbox", { name: `${prefix}過去を選択`, exact: true }),
+  ).toBeChecked();
+  await page.getByRole("button", { name: "選択を解除", exact: true }).click();
+  await page.waitForFunction(() => !window.history.state?.coletteMutationGuard);
   // 新規フォームはマスタの予約確定を初期選択する。
   await page.goto(`/reservations/new?date=${yesterday}`);
   await expect(page.getByRole("combobox", { name: /^予約状況/ })).toHaveText(
@@ -966,6 +1012,49 @@ test("未処理予約の選択一括処理と応答喪失からの復旧", async
   await expect(
     page.getByRole("checkbox", { name: `${prefix}過去を選択`, exact: true }),
   ).toHaveCount(0);
+  await page
+    .getByRole("checkbox", { name: `${prefix}通常を選択`, exact: true })
+    .check();
+  // 選択破棄を承認した移動では、timelineの保護履歴を残してBackを二重化しない。
+  const selectedTimelineUrl = page.url();
+  // 詳細モーダルの裏に一覧が保持されても、同じ日付へ戻った後の選択を保護する。
+  page.once("dialog", (dialog) => dialog.accept());
+  await page
+    .locator('[data-page-guide="reservation-pending"]')
+    .getByRole("link", { name: new RegExp(`${prefix}通常`) })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "予約詳細", exact: true }),
+  ).toBeVisible();
+  const acceptDetailBack = (dialog: Dialog) => dialog.accept();
+  page.on("dialog", acceptDetailBack);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page).toHaveURL(selectedTimelineUrl);
+  page.off("dialog", acceptDetailBack);
+  await page.getByRole("button", { name: "選択を解除", exact: true }).click();
+  await page
+    .getByRole("checkbox", { name: `${prefix}通常を選択`, exact: true })
+    .check();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByRole("link", { name: "顧客管理", exact: true }).click();
+  await expect(page).toHaveURL(selectedTimelineUrl);
+  await expect(
+    page.getByRole("checkbox", { name: `${prefix}通常を選択`, exact: true }),
+  ).toBeChecked();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("link", { name: "顧客管理", exact: true }).click();
+  await expect(page).toHaveURL(/\/customers$/);
+  await page.goBack();
+  await expect(page).toHaveURL(selectedTimelineUrl);
+  await page.goBack();
+  await expect(page).toHaveURL(
+    new RegExp(`/reservations/new\\?date=${yesterday}$`),
+  );
+  await page.goForward();
+  await expect(page).toHaveURL(selectedTimelineUrl);
+  await page
+    .getByRole("button", { name: "退店未処理の予約を確認", exact: true })
+    .click();
   await page
     .getByRole("checkbox", { name: `${prefix}通常を選択`, exact: true })
     .check();

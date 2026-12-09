@@ -1,5 +1,5 @@
 import { render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NewReservationFormContainer } from "../../../components/form/NewReservationFormContainer";
 import userEvent from "@testing-library/user-event";
@@ -85,6 +85,9 @@ vi.mock(
 );
 
 describe("NewReservationFormContainer", () => {
+  beforeEach(() => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+  });
   it("対象日を使って予約フォームの初期値を表示する", () => {
     render(<NewReservationFormContainer targetDate="2026-09-08" />);
 
@@ -199,7 +202,9 @@ describe("NewReservationFormContainer", () => {
         expect.any(String),
       );
     });
-    expect(mocks.push).toHaveBeenCalledWith("/reservations?date=2026-09-08");
+    await waitFor(() =>
+      expect(mocks.push).toHaveBeenCalledWith("/reservations?date=2026-09-08"),
+    );
   }, 10_000);
 
   it("通信切断後に入力を変えても別予約を作らず元のキー・内容で再試行する", async () => {
@@ -264,8 +269,8 @@ describe("NewReservationFormContainer", () => {
     await screen.findByRole("button", { name: "前回の内容で再試行" });
     const original = mocks.createReservation.mock.calls[0];
     const name = screen.getByRole("textbox", { name: /予約者名/ });
-    await user.clear(name);
-    await user.type(name, "変更後の名前");
+    expect(name).toBeDisabled();
+    expect(name).toHaveValue("山田 太郎");
     await user.click(screen.getByRole("button", { name: "予約を登録" }));
     expect(mocks.createReservation).toHaveBeenCalledTimes(1);
     await user.click(
@@ -275,7 +280,9 @@ describe("NewReservationFormContainer", () => {
       expect(mocks.createReservation).toHaveBeenCalledTimes(2),
     );
     expect(mocks.createReservation.mock.calls[1]).toEqual(original);
-    expect(mocks.push).toHaveBeenCalledWith("/reservations?date=2026-09-08");
+    await waitFor(() =>
+      expect(mocks.push).toHaveBeenCalledWith("/reservations?date=2026-09-08"),
+    );
   }, 10_000);
 
   it.each([400, 422])(
@@ -451,7 +458,9 @@ describe("NewReservationFormContainer", () => {
       }),
     );
 
-    expect(mocks.push).toHaveBeenCalledWith("/reservations?date=2026-09-08");
+    await waitFor(() =>
+      expect(mocks.push).toHaveBeenCalledWith("/reservations?date=2026-09-08"),
+    );
 
     expect(
       screen.queryByRole("heading", {
@@ -499,8 +508,33 @@ describe("NewReservationFormContainer", () => {
       },
     });
 
-    await waitFor(() => {
-      expect(mocks.push).toHaveBeenCalledWith("/reservations?date=2026-09-08");
+    await waitFor(async () => {
+      await waitFor(() =>
+        expect(mocks.push).toHaveBeenCalledWith(
+          "/reservations?date=2026-09-08",
+        ),
+      );
     });
   });
+});
+
+it("通常ページでも未保存入力のリンク・Back・再読み込みを保護し、中止後も入力が残る", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const forward = vi.spyOn(history, "forward").mockImplementation(() => {});
+  render(<NewReservationFormContainer targetDate="2026-09-08" />);
+  await userEvent.type(screen.getByLabelText(/予約者名/), "保全する入力");
+  const link = document.createElement("a");
+  link.href = "/customers";
+  document.body.append(link);
+  const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+  link.dispatchEvent(click);
+  expect(click.defaultPrevented).toBe(true);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  expect(forward).toHaveBeenCalledTimes(1);
+  const unload = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(unload);
+  expect(unload.defaultPrevented).toBe(true);
+  expect(screen.getByLabelText(/予約者名/)).toHaveValue("保全する入力");
+  expect(confirm).toHaveBeenCalled();
+  link.remove();
 });

@@ -52,7 +52,22 @@ test("予約ルーティングの直接表示と空き枠", async ({ page }) => 
     path: "test-results/reservation-slot-modal.png",
     fullPage: true,
   });
+  // dirtyなモーダルは閉鎖・Escape・Backを中止しても入力を保持する。
+  await page.getByLabel(/^予約者名/).fill("入力保全E2E");
+  page.once("dialog", (dialog) => dialog.dismiss());
   await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByLabel(/^予約者名/)).toHaveValue("入力保全E2E");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel(/^予約者名/)).toHaveValue("入力保全E2E");
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.goBack();
+  await expect(
+    page.getByRole("dialog", { name: "新規予約", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel(/^予約者名/)).toHaveValue("入力保全E2E");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.goBack();
   await expect(page).toHaveURL(/\/reservations$/);
 
   await page.reload();
@@ -66,6 +81,8 @@ test("予約ルーティングの直接表示と空き枠", async ({ page }) => 
   await expect(
     page.getByRole("checkbox", { name: /E2Eカウンター/ }),
   ).toBeChecked();
+  await page.getByLabel(/^予約者名/).fill("閉じる操作の保全");
+  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page).toHaveURL(/\/reservations$/);
 
@@ -79,4 +96,15 @@ test("予約ルーティングの直接表示と空き枠", async ({ page }) => 
   await expect(
     page.getByRole("heading", { name: "お探しのページが見つかりません" }),
   ).toHaveCount(0);
+  // 通常ページで破棄承認したリンクは、Backで同じフォームを二度訪れない。
+  await page.goto("/reservations");
+  await page.goto("/reservations/new");
+  await page.getByLabel(/^予約者名/).fill("破棄する入力");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("link", { name: "顧客管理", exact: true }).click();
+  await expect(page).toHaveURL(/\/customers$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/reservations\/new$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/reservations$/);
 });

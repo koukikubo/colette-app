@@ -4,11 +4,12 @@ const internalPops = new WeakSet<Event>();
 export function isInternalGuardPop(event: Event) {
   return internalPops.has(event);
 }
-export function removeGuardHistoryEntry() {
+export function removeGuardHistoryEntry(after?: () => void) {
   window.addEventListener(
     "popstate",
     (event) => {
       internalPops.add(event);
+      if (after) window.setTimeout(after, 0);
     },
     { capture: true, once: true },
   );
