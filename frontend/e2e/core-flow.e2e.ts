@@ -26,6 +26,39 @@ test("ログインから顧客・予約・来店完了・RF計算適用まで", 
     .fill(process.env.E2E_PASSWORD!);
   await page.getByRole("button", { name: "ログイン", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
+  // 再取得の応答だけを遅らせ、実グラフのDOM・選択と開いたセクションを保持する。
+  const analysis = page.getByRole("region", {
+    name: "店舗と顧客の分析",
+    exact: true,
+  });
+  await expect(analysis).toBeVisible();
+  await page.getByText("月別：従来の予約・来店の推移", { exact: true }).click();
+  const period = page.getByRole("combobox", { name: "表示期間", exact: true });
+  await period.selectOption("3");
+  const existingPeriod = await period.elementHandle();
+  let release!: () => void;
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route("**/api/v1/dashboard_analytics", async (route) => {
+    await held;
+    await route.fulfill({ response: await route.fetch() });
+  });
+  await page
+    .getByRole("button", { name: "最新情報に更新", exact: true })
+    .click();
+  await expect(analysis).toHaveAttribute("aria-busy", "true");
+  await expect(period).toHaveValue("3");
+  expect(await existingPeriod!.evaluate((element) => element.isConnected)).toBe(
+    true,
+  );
+  release();
+  await expect(analysis).toHaveAttribute("aria-busy", "false");
+  await expect(period).toHaveValue("3");
+  expect(await existingPeriod!.evaluate((element) => element.isConnected)).toBe(
+    true,
+  );
+  await page.unroute("**/api/v1/dashboard_analytics");
   // 初期DBのゼロ件と算出不能を実API・画面で確認し、店舗日付の予約導線をキーボードで開く。
   const emptyDashboard = await page.request.get("/api/v1/dashboard");
   expect(emptyDashboard.status()).toBe(200);
