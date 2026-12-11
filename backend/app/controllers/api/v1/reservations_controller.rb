@@ -35,6 +35,9 @@ class Api::V1::ReservationsController < Api::V1::BaseController
 
   def index
     target_date = target_reservation_date
+    unless params[:view].blank? || (params[:view] == "timeline" && [ nil, "", "active" ].include?(params[:state]))
+      raise ActionController::BadRequest, "view=timelineは有効予約の一覧で指定してください"
+    end
 
     reservations =
       Reservation
@@ -57,6 +60,10 @@ class Api::V1::ReservationsController < Api::V1::BaseController
       apply_reservation_state_filter(reservations)
 
     data = {}
+    # 一覧では取消の件数だけを読む。取消本文はドロワーを開いたときに既存APIで取得する。
+    if params[:view] == "timeline"
+      data[:summary] = { canceled_count: Reservation.on_date(target_date).canceled.count }
+    end
     if params[:state] == "pending_checkout"
       pagination = pagination_params
       return unless pagination

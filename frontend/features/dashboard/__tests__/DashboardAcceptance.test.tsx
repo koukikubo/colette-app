@@ -49,14 +49,16 @@ const analytics = {
   ),
 };
 const success = (path: string) =>
-  Promise.resolve({ data: path === "/api/v1/dashboard" ? summary : analytics });
+  Promise.resolve({
+    data: path === "/api/v1/dashboard?view=summary" ? summary : analytics,
+  });
 beforeEach(() => mocks.api.mockReset());
 afterEach(() => vi.useRealTimers());
 
 it("片方の取得が応答待ちでも手動再試行でき、中断した旧結果を取り込まない", async () => {
   let resolveOld!: (value: unknown) => void;
   mocks.api.mockImplementation((path: string) =>
-    path === "/api/v1/dashboard"
+    path === "/api/v1/dashboard?view=summary"
       ? new Promise((resolve) => {
           resolveOld = resolve;
         })

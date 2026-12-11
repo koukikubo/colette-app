@@ -21,7 +21,7 @@ export type Dashboard = {
 export function DashboardPage() {
   const [reload, setReload] = useState(0);
   const { data, error, loading } = useApiRead<Dashboard>(
-    "/api/v1/dashboard",
+    "/api/v1/dashboard?view=summary",
     reload,
   );
   // 一方のAPIが応答待ちでも再試行できるようにする。
