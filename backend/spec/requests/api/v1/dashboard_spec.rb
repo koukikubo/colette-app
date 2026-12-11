@@ -28,5 +28,7 @@ RSpec.describe "本日のダッシュボード", type: :request do
     expect(data["summary"]).to eq("reservation_count" => 2, "expected_guest_count" => 3, "completed_count" => 1, "canceled_count" => 1, "unassigned_count" => 1, "unconfirmed_count" => 1)
     expect(data["reservations"].map { |row| row["id"] }).to eq([ pending.id ])
     expect(data.dig("rf", "base_date")).to be_nil
+    get "/api/v1/dashboard", params: { view: "summary" }
+    expect(response.parsed_body.dig("data", "summary")).to eq(data.fetch("summary"))
   end
 end

@@ -25,12 +25,17 @@ type ReservationListPageProps = {
 export function ReservationListPage({ targetDate }: ReservationListPageProps) {
   const currentTime = useCurrentTime();
   const [reservations, setReservations] = useState<Reservation[]>([]);
-  const [restaurantMasters, setRestaurantMasters] = useState<
-    RestaurantMaster[]
-  >([]);
-  const [canceledReservations, setCanceledReservations] = useState<
-    Reservation[]
-  >([]);
+  const [canceledCount, setCanceledCount] = useState(0);
+  const [mastersReload, setMastersReload] = useState(0);
+  const [mastersResult, setMastersResult] = useState<{
+    revision: number;
+    masters: RestaurantMaster[];
+    ready: boolean;
+    error: string;
+  }>({ revision: -1, masters: [], ready: false, error: "" });
+  const restaurantMasters = mastersResult.masters;
+  const mastersLoading = mastersResult.revision !== mastersReload;
+  const mastersError = mastersLoading ? "" : mastersResult.error;
 
   const [isLoading, setIsLoading] = useState(true);
   const [loadedDate, setLoadedDate] = useState<string | null>(null);
@@ -45,6 +50,32 @@ export function ReservationListPage({ targetDate }: ReservationListPageProps) {
   }, []);
 
   useEffect(() => {
+    // 席マスタは日付に依存しない。画面内で保持し、明示更新時に読み直す。
+    const controller = new AbortController();
+    fetchRestaurantMasters(controller.signal)
+      .then((response) => {
+        if (!controller.signal.aborted) {
+          setMastersResult({
+            revision: mastersReload,
+            masters: response.data.restaurant_masters,
+            ready: true,
+            error: "",
+          });
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setMastersResult((previous) => ({
+            ...previous,
+            revision: mastersReload,
+            error:
+              "席情報を取得できませんでした。予約一覧を更新して再試行してください。",
+          }));
+      });
+    return () => controller.abort();
+  }, [mastersReload]);
+
+  useEffect(() => {
     const controller = new AbortController();
 
     async function loadReservationData() {
@@ -52,33 +83,21 @@ export function ReservationListPage({ targetDate }: ReservationListPageProps) {
       setErrorMessage(null);
 
       try {
-        const [
-          reservationsResponse,
-          canceledReservationsResponse,
-          restaurantMastersResponse,
-        ] = await Promise.all([
-          fetchReservations(
-            {
-              date: targetDate,
-              state: "active",
-            },
-            controller.signal,
-          ),
-          fetchReservations(
-            {
-              date: targetDate,
-              state: "canceled",
-            },
-            controller.signal,
-          ),
-          fetchRestaurantMasters(controller.signal),
-        ]);
+        const reservationsResponse = await fetchReservations(
+          {
+            date: targetDate,
+            state: "active",
+            view: "timeline",
+          },
+          controller.signal,
+        );
 
         if (controller.signal.aborted) return;
         setLoadedDate(targetDate);
         setReservations(reservationsResponse.data.reservations);
-        setCanceledReservations(canceledReservationsResponse.data.reservations);
-        setRestaurantMasters(restaurantMastersResponse.data.restaurant_masters);
+        setCanceledCount(
+          reservationsResponse.data.summary?.canceled_count ?? 0,
+        );
       } catch (error) {
         if (controller.signal.aborted) {
           return;
@@ -162,7 +181,10 @@ export function ReservationListPage({ targetDate }: ReservationListPageProps) {
         type="button"
         variant="outline"
         disabled={isLoading}
-        onClick={() => setReloadKey((value) => value + 1)}
+        onClick={() => {
+          setReloadKey((value) => value + 1);
+          setMastersReload((value) => value + 1);
+        }}
       >
         予約一覧を更新
       </Button>
@@ -218,7 +240,8 @@ export function ReservationListPage({ targetDate }: ReservationListPageProps) {
 
             <dd className="mt-1">
               <CanceledReservationDrawer
-                reservations={canceledReservations}
+                targetDate={targetDate}
+                count={canceledCount}
                 onReservationStatusChanged={() => {
                   setReloadKey((current) => current + 1);
                 }}
@@ -230,14 +253,18 @@ export function ReservationListPage({ targetDate }: ReservationListPageProps) {
 
       <UnassignedReservationList reservations={unassignedReservations} />
 
-      <ReservationTimeline
-        tableRows={tableRows}
-        targetDate={targetDate}
-        currentTime={currentTime}
-        onReservationStatusChanged={() => {
-          setReloadKey((current) => current + 1);
-        }}
-      />
+      {mastersLoading && <p role="status">席情報を取得しています。</p>}
+      {mastersError && <p role="alert">{mastersError}</p>}
+      {mastersResult.ready && (
+        <ReservationTimeline
+          tableRows={tableRows}
+          targetDate={targetDate}
+          currentTime={currentTime}
+          onReservationStatusChanged={() => {
+            setReloadKey((current) => current + 1);
+          }}
+        />
+      )}
     </div>
   );
 }

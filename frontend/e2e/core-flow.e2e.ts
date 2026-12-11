@@ -37,12 +37,39 @@ test("ログインから顧客・予約・来店完了・RF計算適用まで", 
     page.getByRole("link", { name: "本日の予約一覧", exact: true }),
   ).toHaveAttribute("href", `/reservations?date=${empty.date}`);
   await captureDashboard(page, "test-results/dashboard-empty-desktop.png");
+  // 実APIの要求を数え、取消本文の先読み・日付変更時の席再取得を防ぐ。
+  const reservationReads = { timeline: 0, masters: 0, canceled: 0 };
+  const trackReservationReads = (
+    request: import("@playwright/test").Request,
+  ) => {
+    if (request.method() !== "GET") return;
+    const url = new URL(request.url());
+    if (url.pathname === "/api/v1/restaurant_masters")
+      reservationReads.masters++;
+    if (url.pathname !== "/api/v1/reservations") return;
+    if (url.searchParams.get("view") === "timeline")
+      reservationReads.timeline++;
+    if (url.searchParams.get("state") === "canceled")
+      reservationReads.canceled++;
+  };
+  page.on("request", trackReservationReads);
   await page
     .getByRole("link", { name: "本日の予約一覧", exact: true })
     .press("Enter");
   await expect(page).toHaveURL(
     new RegExp(`/reservations\\?date=${empty.date}$`),
   );
+  await expect(
+    page.locator('[data-page-guide="reservation-timeline"]'),
+  ).toBeVisible();
+  expect(reservationReads).toEqual({ timeline: 1, masters: 1, canceled: 0 });
+  await page.getByRole("button", { name: "前日", exact: true }).click();
+  await expect.poll(() => reservationReads.timeline).toBe(2);
+  await expect(
+    page.getByRole("button", { name: "予約一覧を更新" }),
+  ).toBeEnabled();
+  expect(reservationReads).toEqual({ timeline: 2, masters: 1, canceled: 0 });
+  page.off("request", trackReservationReads);
 
   const withoutCsrf = await page.request.post("/api/v1/customers", {
     data: {
