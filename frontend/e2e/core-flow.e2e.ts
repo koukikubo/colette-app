@@ -575,9 +575,17 @@ test("分析ダッシュボードとタブレット表示", async ({ page }) => 
   // Next.js標準のルート読み上げ通知ではなく、業務画面の取得エラーを検証する。
   const dashboardAlert = page.locator(".colette-page").getByRole("alert");
   await expect(dashboardAlert).toBeVisible();
+  await expect(dashboardAlert).toContainText("前回取得した内容");
+  // 一時的な通信失敗でも前回の実数値を残す。取得失敗をゼロ件と扱わない。
   await expect(
     page.getByRole("heading", { name: "店舗とお客様の傾向" }),
-  ).not.toBeVisible();
+  ).toBeVisible();
+  await expect(
+    page
+      .getByText("年間累計来店", { exact: true })
+      .locator("..")
+      .getByText(`${analytics.kpis.annual_visits}件`, { exact: true }),
+  ).toBeVisible();
   await page.unroute("**/api/v1/dashboard_analytics");
   await page
     .getByRole("button", { name: "最新情報に更新", exact: true })
