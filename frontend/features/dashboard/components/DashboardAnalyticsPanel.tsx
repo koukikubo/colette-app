@@ -35,10 +35,12 @@ export function DashboardAnalyticsPanel({ reload }: { reload: number }) {
   const { data, error, loading } = useApiRead<DashboardAnalytics>(
     "/api/v1/dashboard_analytics",
     reload,
+    { keepPreviousData: true },
   );
   const [months, setMonths] = useState(6);
-  if (loading) return <p role="status">店舗・顧客の傾向を集計しています。</p>;
-  if (error) return <p role="alert">{error}</p>;
+  if (loading && !data)
+    return <p role="status">店舗・顧客の傾向を集計しています。</p>;
+  if (error && !data) return <p role="alert">{error}</p>;
   if (!data) return null;
   const kpi = data.kpis;
   const series = data.monthly_series.slice(-months);
@@ -68,7 +70,22 @@ export function DashboardAnalyticsPanel({ reload }: { reload: number }) {
     ],
   ];
   return (
-    <section className="space-y-8" aria-label="店舗と顧客の分析">
+    <section
+      className="space-y-8"
+      aria-label="店舗と顧客の分析"
+      aria-busy={loading}
+    >
+      {loading && (
+        <p role="status">
+          最新の分析を取得しています。表示は前回取得した内容です。
+        </p>
+      )}
+      {error && (
+        <p role="alert">
+          更新できませんでした。表示は前回取得した内容です。{error}
+          「最新情報に更新」から再試行できます。
+        </p>
+      )}
       <header>
         <h2 className="text-2xl font-semibold">店舗とお客様の傾向</h2>
         <p className="mt-2 text-sm text-muted-foreground">
