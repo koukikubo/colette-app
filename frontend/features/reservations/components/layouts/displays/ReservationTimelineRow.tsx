@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { useContext } from "react";
+import { ReservationTimelineTime } from "./ReservationTimelineClock";
 import { PermissionGate } from "@/features/staff-auth/components/session/PermissionGate";
 import type { Reservation } from "@/features/reservations/types";
 
@@ -27,7 +29,7 @@ type ReservationTimelineRowProps = {
   timelineEndMinutes: number;
   // タイムライン上部の時間目盛りを表示する。
   hourLabels: number[];
-  currentTime: Date;
+  currentTime?: Date;
   onReservationStatusChanged?: () => void;
 };
 
@@ -136,55 +138,14 @@ export function ReservationTimelineRow({
           </PermissionGate>
         )}
 
-        {reservations.map((reservation) => {
-          const timelineState = getReservationTimelineState(
-            reservation,
-            currentTime,
-          );
-
-          const position = calculateReservationPosition({
-            reservation,
-            targetDate,
-            currentTime,
-            timelineState,
-            timelineStartMinutes,
-            timelineEndMinutes,
-            nextReservationStartsAt: findNextScheduledReservation(
-              reservation,
-              reservations,
-            )?.starts_at,
-          });
-
-          const progressPercentage = getReservationProgressPercentage(
-            reservation,
-            currentTime,
-          );
-
-          const nextReservationWarning = findNextReservationWarning(
-            reservation,
-            reservations,
-            currentTime,
-          );
-
-          // 表示範囲が17:00〜24:00以外は表示しない。
-          if (!position) {
-            return null;
-          }
-
-          return (
-            <ReservationBlock
-              key={reservation.id}
-              reservation={reservation}
-              currentTime={currentTime}
-              leftPercentage={position.leftPercentage}
-              widthPercentage={position.widthPercentage}
-              timelineState={timelineState}
-              progressPercentage={progressPercentage}
-              nextReservationWarning={nextReservationWarning}
-              onReservationStatusChanged={onReservationStatusChanged}
-            />
-          );
-        })}
+        <TimelineBookings
+          reservations={reservations}
+          targetDate={targetDate}
+          currentTime={currentTime}
+          timelineStartMinutes={timelineStartMinutes}
+          timelineEndMinutes={timelineEndMinutes}
+          onReservationStatusChanged={onReservationStatusChanged}
+        />
 
         {reservations.length === 0 ? (
           <p className="pointer-events-none text-muted-foreground absolute inset-0 flex items-center px-4 text-sm">
@@ -193,6 +154,82 @@ export function ReservationTimelineRow({
         ) : null}
       </div>
     </section>
+  );
+}
+
+// 時刻依存の計算はこの子だけで行い、席・目盛り・空き枠を時計の購読から分離する。
+function TimelineBookings({
+  reservations,
+  targetDate,
+  currentTime: fixedTime,
+  timelineStartMinutes,
+  timelineEndMinutes,
+  onReservationStatusChanged,
+}: Pick<
+  ReservationTimelineRowProps,
+  | "reservations"
+  | "targetDate"
+  | "currentTime"
+  | "timelineStartMinutes"
+  | "timelineEndMinutes"
+  | "onReservationStatusChanged"
+>) {
+  const clock = useContext(ReservationTimelineTime);
+  const currentTime = fixedTime ?? clock;
+  if (!currentTime)
+    throw new Error("予約の時刻表示にはタイムラインの時計が必要です");
+  return (
+    <>
+      {reservations.map((reservation) => {
+        const timelineState = getReservationTimelineState(
+          reservation,
+          currentTime,
+        );
+
+        const position = calculateReservationPosition({
+          reservation,
+          targetDate,
+          currentTime,
+          timelineState,
+          timelineStartMinutes,
+          timelineEndMinutes,
+          nextReservationStartsAt: findNextScheduledReservation(
+            reservation,
+            reservations,
+          )?.starts_at,
+        });
+
+        const progressPercentage = getReservationProgressPercentage(
+          reservation,
+          currentTime,
+        );
+
+        const nextReservationWarning = findNextReservationWarning(
+          reservation,
+          reservations,
+          currentTime,
+        );
+
+        // 表示範囲が17:00〜24:00以外は表示しない。
+        if (!position) {
+          return null;
+        }
+
+        return (
+          <ReservationBlock
+            key={reservation.id}
+            reservation={reservation}
+            currentTime={currentTime}
+            leftPercentage={position.leftPercentage}
+            widthPercentage={position.widthPercentage}
+            timelineState={timelineState}
+            progressPercentage={progressPercentage}
+            nextReservationWarning={nextReservationWarning}
+            onReservationStatusChanged={onReservationStatusChanged}
+          />
+        );
+      })}
+    </>
   );
 }
 
