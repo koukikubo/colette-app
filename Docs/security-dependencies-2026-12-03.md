@@ -1,5 +1,11 @@
 # 依存関係の脆弱性対応（2026-12-03）
 
+## 追加監査（2026-12-16）
+
+PR #299の再検査で、12月15日公開の[GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)を検出した。semverの範囲解析におけるReDoSで、6系の修正版は6.3.2。frontendの推移依存6.3.1だけを6.3.2へ更新し、公式npmレジストリのSHA-512でlockfileの完全性情報を合わせた。7系はすでに修正版7.8.6を使用している。直接依存・メジャーバージョン・監査基準・除外設定は変更しない。
+
+導入時は`pnpm install --frozen-lockfile`でlockfileを検証し、パッケージ監査・Lint・型検査・Vitest・ビルドをCIで確認する。長大な攻撃入力を使う負荷試験は実施しない。
+
 ## 修正範囲
 
 - `websocket-driver`: 0.8.2 → 0.9.2。GHSA-pf93-24xc-xgxc。旧draft75/76を既定で拒否し、通常のRFC6455メッセージを受信するRSpecを追加。
