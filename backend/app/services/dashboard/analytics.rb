@@ -96,7 +96,7 @@ module Dashboard
       summary = Rf::RunPopulationRowBuilder.call(calculation_run: run)
       { calculation_run_id: run.id, base_date: run.base_date.iso8601,
         excluded_count: summary[:excluded_count], unmatched_count: summary[:unmatched_count],
-        ranks: summary.fetch(:ranks).map { |rank| rank.slice(:id, :label, :count) } }
+        ranks: summary.fetch(:ranks).map { |rank| rank.slice(:id, :label, :display_color, :count) } }
     end
   end
 end

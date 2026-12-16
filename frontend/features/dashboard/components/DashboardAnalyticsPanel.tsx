@@ -193,12 +193,25 @@ export function DashboardAnalyticsPanel({ reload }: { reload: number }) {
                 {data.rf.ranks.map((rank) => (
                   <li key={rank.id}>
                     <Link
-                      className="flex items-center justify-between rounded bg-muted/50 px-3 py-2 hover:bg-accent focus-visible:ring-2"
+                      className="flex items-center justify-between gap-3 rounded bg-muted/50 px-3 py-2 hover:bg-accent focus-visible:ring-2"
                       href={`/rf-customers?run_id=${data.rf!.calculation_run_id}&rf_rank_id=${rank.id}&return_to=%2Fdashboard`}
                     >
-                      <span>{rank.label}</span>
-                      <span className="font-semibold tabular-nums">
-                        {rank.count}名 →
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className="size-3 shrink-0 rounded-full"
+                          style={{
+                            backgroundColor:
+                              rank.display_color &&
+                              /^#[0-9a-f]{6}$/i.test(rank.display_color)
+                                ? rank.display_color
+                                : "#64748B",
+                          }}
+                        />
+                        <span className="wrap-anywhere">{rank.label}</span>
+                      </span>{" "}
+                      <span className="shrink-0 font-semibold tabular-nums">
+                        {rank.count}名 <span aria-hidden="true">→</span>
                       </span>
                     </Link>
                   </li>

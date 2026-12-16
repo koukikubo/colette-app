@@ -261,7 +261,10 @@ describe("StandardCodeMasterPage", () => {
 
     expect(await screen.findByText("予約確定")).toBeInTheDocument();
 
-    await user.click(screen.getByText("来店目的"));
+    const purpose = screen.getByRole("button", { name: /来店目的$/ });
+    purpose.focus();
+    await user.keyboard("{Enter}");
+    expect(purpose).toHaveAttribute("aria-pressed", "true");
 
     expect(await screen.findByText("会食")).toBeInTheDocument();
     expect(screen.queryByText("予約確定")).not.toBeInTheDocument();

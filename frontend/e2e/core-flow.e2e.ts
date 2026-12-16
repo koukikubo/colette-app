@@ -1189,8 +1189,9 @@ test("店舗独自の顧客項目を設定して回答を保存し、タブと�
   const option = (await optionResponse.json()).data.standard_list_master;
   // 保存した使用場所と入力方法が編集フォームにも反映される。
   await page
-    .getByRole("row")
-    .filter({ hasText: label })
+    .getByRole("list", { name: "基本コード一覧", exact: true })
+    .getByRole("listitem")
+    .filter({ has: page.getByText(label, { exact: true }) })
     .getByRole("button", { name: "編集", exact: true })
     .click();
   await expect(page.getByLabel("使用場所", { exact: true })).toHaveValue(

@@ -10,6 +10,7 @@ on:
       - "backend/**"
       - "frontend/**"
       - ".github/workflows/production-images.yml"
+      - "scripts/check-production-runtime.sh"
 permissions:
   contents: read
 jobs:
@@ -23,6 +24,9 @@ jobs:
       - uses: actions/checkout@v6
       - name: Build final production image
         run: docker build --pull -t colette-production:${{ matrix.app }} ./${{ matrix.app }}
+      # Debian/muslの違いによるネイティブ依存・起動の不具合を最終イメージで検出する。
+      - name: Verify final runtime without external services
+        run: bash scripts/check-production-runtime.sh '${{ matrix.app }}' 'colette-production:${{ matrix.app }}'
       # 全件レポートを保存してから判定し、修正版未提供のHIGH/CRITICALも従来どおり失敗させる。
       - name: Scan final production image
         uses: aquasecurity/trivy-action@v0.36.0
