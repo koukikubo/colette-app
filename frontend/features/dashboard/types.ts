@@ -39,7 +39,12 @@ export type DashboardAnalytics = {
     base_date: string;
     excluded_count: number;
     unmatched_count: number;
-    ranks: { id: number; label: string; count: number }[];
+    ranks: {
+      id: number;
+      label: string;
+      display_color: string | null;
+      count: number;
+    }[];
   };
   insights: Record<
     "regular" | "overdue" | "new_returning" | "slowing",
