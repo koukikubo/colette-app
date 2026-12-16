@@ -28,7 +28,7 @@ export function StandardCodeList({
   }
 
   return (
-    <ul className="divide-y">
+    <ul aria-label="基本コード一覧" className="divide-y">
       {standardCodes.map((standardCode) => {
         const isSelected = selectedStandardCode?.id === standardCode.id;
 
