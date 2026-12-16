@@ -32,8 +32,8 @@ import type {
   StandardListCodeFormValues,
 } from "@/features/standard-codes/types";
 
-import { StandardCodeTable } from "@/features/standard-codes/components/management/StandardCodeTable";
-import { StandardListCodeTable } from "@/features/standard-codes/components/management/StandardListCodeTable";
+import { StandardCodeList } from "@/features/standard-codes/components/management/StandardCodeList";
+import { StandardListCodeList } from "@/features/standard-codes/components/management/StandardListCodeList";
 import { StandardListCodeFormDialog } from "../Dialog/StandardListCodeFormDialog";
 import { ApiClientError } from "@/lib/api/api-client";
 import { StandardCodeFormDialog } from "../Dialog/StandardCodeFormDialog";
@@ -480,14 +480,14 @@ export function StandardCodeMasterPage() {
     // 変更点: Fragmentで囲む
     // 理由: 画面本体の外にDialogを並べて配置するため
     <>
-      <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
-        <div className="grid gap-4 lg:grid-cols-[500px_minmax(0,1fr)] xl:grid-cols-[560px_minmax(0,1fr)]">
+      <div className="@container flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">
+        <div className="grid gap-4 grid-cols-1 @4xl:grid-cols-2">
           <Card data-page-guide="standard-base" className="min-h-160 min-w-0">
             <CardHeader className="gap-3">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <CardTitle>基本コード</CardTitle>
-                  <CardDescription>
+                  <CardDescription className="wrap-anywhere">
                     選択肢コードをまとめる親コードです。
                   </CardDescription>
                 </div>
@@ -510,7 +510,7 @@ export function StandardCodeMasterPage() {
                   placeholder="コード・名称で検索"
                 />
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
                     size="sm"
@@ -579,7 +579,7 @@ export function StandardCodeMasterPage() {
                   </Button>
                 </div>
               ) : (
-                <StandardCodeTable
+                <StandardCodeList
                   standardCodes={filteredStandardCodes}
                   selectedStandardCode={selectedStandardCode}
                   onSelect={handleSelectStandardCode}
@@ -598,10 +598,10 @@ export function StandardCodeMasterPage() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <CardTitle>選択肢コード</CardTitle>
-                  <CardDescription>
+                  <CardDescription className="wrap-anywhere">
                     {selectedStandardCode
                       ? `${selectedStandardCode.name} に紐づく選択肢を管理します。`
-                      : "左の基本コードを選択してください。"}
+                      : "一覧から基本コードを選択してください。"}
                   </CardDescription>
                 </div>
 
@@ -628,7 +628,7 @@ export function StandardCodeMasterPage() {
                   disabled={!selectedStandardCode}
                 />
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
                     size="sm"
@@ -704,7 +704,7 @@ export function StandardCodeMasterPage() {
                   </Button>
                 </div>
               ) : (
-                <StandardListCodeTable
+                <StandardListCodeList
                   standardListCodes={filteredStandardListCodes}
                   // 変更点: 編集ボタン用handlerを渡す
                   onEdit={openEditStandardListCodeDialog}
