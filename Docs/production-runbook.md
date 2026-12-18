@@ -86,3 +86,25 @@ RAILS_ENV=production bundle exec rails runner 'DailyRfUpdateJob.perform_later("2
 既存の月次履歴とMonthlyRfUpdateJob/MonthlyUpdaterは旧ジョブの再配信のため保持するが、月次スケジュールは廃止した。
 `execution_source`へ`daily`と`scheduled_on`を追加し、既存の`monthly_apply_state`/`monthly_apply_error`は互換性のため日次でも共用する。
 日次履歴があるDBでの旧版への切戻しは、`daily`を扱える版の使用など、互換性の確認が必要。
+
+## 公式HP向けのWeb予約
+
+- 公式HPは公開用のHTTPSホストの `/book` へリンクする。スタッフ用の入口とホストを分ける。公開プロキシでは `/book`、`/api/v1/public_booking`、`/_next/static/`、`/favicon.ico` のみを許可し、スタッフ画面・スタッフAPIは既存のアクセス制限を通す。Nextにも公開ホストの経路制限がある。
+- 公開プロキシは元の公開ホストの `Host` を保持し、外部からの `X-Colette-Client-IP` は削除して確実に判定した接続元の単一IPで上書きする。入口でリクエスト回数・サイズを制限する。Next/Railsのポートを直接インターネットに出さない。
+- `PUBLIC_BOOKING_ORIGIN` は公開HTTPSオリジンのみ（末尾スラッシュなし）を使う。`PUBLIC_BOOKING_PROXY_SECRET` は32文字以上のランダムな同じ値をNextとRailsに秘密管理から渡す。公開予約POSTのOriginを照合し、NextからRailsにはスタッフのCookieとCSRFヘッダーを転送しない。
+- `PUBLIC_BOOKING_RULES` はRailsの受付条件。未設定・不正値は受付停止となる。次は設定の形式を示す例で、実際の受付時間・人数や席構成は店舗が確定する。曜日は日曜0〜土曜6、時刻は24時間表記、日付は店舗の日本時間。
+  ```json
+  {
+    "weekdays": [2, 3, 4, 5, 6],
+    "start_times": ["18:00", "19:30"],
+    "duration_minutes": 90,
+    "max_guests": 4,
+    "lead_minutes": 120,
+    "advance_days": 30,
+    "closed_dates": [],
+    "table_codes": ["T01", "T02"]
+  }
+  ```
+- DBマイグレーションを適用し、「予約確定」と「公式HP」の基本コードを有効にする。公開受付で使う実席を明示する。緊急停止は `PUBLIC_BOOKING_RULES` を外して反映する。すでに成立した予約は台帳に残る。
+- 専用ホストではHTTPをHTTPSへリダイレクトし、HSTSを設定する。TLS終端後のNext/Rails間は同一の隔離済みコンテナネットワークに置く。ホストをまたぐ場合は保護された通信経路を用いる。HTTPS、送信本文・プロキシログの個人情報フィルター、DB・バックアップの保存時暗号化、復旧手順を、合成データで確認してから公開する。
+- 予約情報は既存予約と同じDBに保存する。DB・バックアップの保存時暗号化は配置先で有効にする。公開URL・プロキシ・監視ツールに本文や内部認証ヘッダーを保存しない。受付件数・制限・エラー率を監視する。

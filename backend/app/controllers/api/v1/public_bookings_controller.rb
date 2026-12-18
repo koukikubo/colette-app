@@ -1,0 +1,86 @@
+require "ipaddr"
+
+class Api::V1::PublicBookingsController < ActionController::API
+  wrap_parameters false
+  before_action { response.set_header("Cache-Control", "no-store") }
+  before_action :require_booking_proxy
+  before_action :limit_public_requests
+
+  rescue_from ActionController::BadRequest, ActionController::ParameterMissing, PublicBookings::Create::InvalidInput do
+    error(:bad_request, "invalid_input", "日付・人数・お名前・電話番号を確認してください。")
+  end
+
+  rescue_from PublicBookings::Create::SlotUnavailable do
+    error(:conflict, "slot_unavailable", "この時間は受付できなくなりました。空き枠を選び直してください。")
+  end
+
+  rescue_from PublicBookings::Create::KeyConflict do
+    error(:conflict, "key_conflict", "送信済みの予約内容と一致しません。店舗にお問い合わせください。")
+  end
+
+  rescue_from PublicBookings::Create::Closed do
+    error(:service_unavailable, "booking_closed", "現在Web予約を受け付けていません。")
+  end
+
+  rescue_from ActiveRecord::RecordInvalid, ActiveRecord::RecordNotFound do
+    error(:conflict, "slot_unavailable", "この時間は受付できなくなりました。空き枠を選び直してください。")
+  end
+
+  def show
+    rules = PublicBookings::Rules.load || raise(PublicBookings::Create::Closed)
+    range = rules.date_range
+    data = { first_date: range.begin.iso8601, last_date: range.end.iso8601, max_guests: rules.max_guests, times: [] }
+    if params.key?(:date) || params.key?(:guest_count)
+      date = PublicBookings::Rules.parse_date(params[:date])
+      count = params[:guest_count]
+      unless date && count.is_a?(String) && /\A[1-9]\d?\z/.match?(count) && count.to_i <= rules.max_guests
+        raise PublicBookings::Create::InvalidInput
+      end
+      availability = PublicBookings::Availability.new(rules, count.to_i)
+      data[:times] = rules.slots(date).select { |time| availability.table_at(time) }.map { |time| time.strftime("%H:%M") }
+    end
+    render json: { status: "success", data: data }
+  end
+
+  def create
+    unless request.media_type == "application/json" && request.query_parameters.empty?
+      raise PublicBookings::Create::InvalidInput
+    end
+
+    reference = PublicBookings::Create.new(
+      rules: PublicBookings::Rules.load, key: request.headers["Idempotency-Key"],
+      attributes: params.expect(booking: %i[date time guest_count name phone])
+    ).call
+    render json: { status: "success", data: { reference: reference } }, status: :created
+  end
+
+  private
+
+  def require_booking_proxy
+    secret = ENV["PUBLIC_BOOKING_PROXY_SECRET"].to_s
+    supplied = request.headers["X-Booking-Proxy-Secret"].to_s
+    return if secret.bytesize >= 32 && ActiveSupport::SecurityUtils.secure_compare(secret, supplied)
+
+    error(:not_found, "unavailable", "ページが見つかりません。")
+  end
+
+  def limit_public_requests
+    # アドレスは入口が上書きし、認証済みのNextプロキシだけが渡す。
+    address = request.headers["X-Booking-Client-IP"].to_s
+    IPAddr.new(address)
+    write = action_name == "create"
+    if LoginThrottle.allowed?("public_booking:#{action_name}:#{address}", limit: write ? 5 : 60) &&
+        LoginThrottle.allowed?("public_booking:#{action_name}:global", limit: write ? 60 : 300)
+      return
+    end
+
+    response.set_header("Retry-After", "60")
+    error(:too_many_requests, "rate_limited", "しばらく待ってから再試行してください。")
+  rescue IPAddr::InvalidAddressError
+    error(:bad_request, "invalid_input", "リクエストを確認できませんでした。")
+  end
+
+  def error(status, code, message)
+    render json: { status: "error", code: code, message: message, errors: [] }, status: status
+  end
+end

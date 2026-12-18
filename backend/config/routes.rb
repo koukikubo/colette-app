@@ -2,6 +2,7 @@ Rails.application.routes.draw do
   get "up", to: "rails/health#show", as: :rails_health_check
   namespace :api do
     namespace :v1 do
+      resource :public_booking, only: %i[show create]
       resources :notices, only: %i[index show create update] do
         collection { get :summary }
         member do

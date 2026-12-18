@@ -22,6 +22,18 @@ function route(methods, pattern, domain, type) {
 }
 route(
   "GET",
+  "public_booking",
+  "public_booking",
+  data("public-booking/types", "BookingAvailability"),
+);
+route(
+  "POST",
+  "public_booking",
+  "public_booking",
+  data("public-booking/types", "BookingReceipt"),
+);
+route(
+  "GET",
   "dashboard_analytics",
   "dashboard",
   data("dashboard/types", "DashboardAnalytics"),
@@ -332,6 +344,7 @@ for (const required of [
   "dashboard",
   "help",
   "notice",
+  "public_booking",
 ]) {
   if (!domains.has(required))
     throw new Error(`Missing Rails contract domain: ${required}`);

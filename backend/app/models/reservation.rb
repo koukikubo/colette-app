@@ -23,11 +23,11 @@ class Reservation < ApplicationRecord
             class_name: "StandardListMaster",
             optional: true
 
-  belongs_to :created_by_staff,
-            class_name: "Staff"
+  belongs_to :created_by_staff, class_name: "Staff", optional: true
+  belongs_to :updated_by_staff, class_name: "Staff", optional: true
+  validates :created_by_staff, :updated_by_staff, presence: true, unless: -> { public_booking_reference.present? }
 
-  belongs_to :updated_by_staff,
-            class_name: "Staff"
+  attr_readonly :public_booking_reference, :public_booking_key_digest, :public_booking_request_digest
 
   has_many :reservation_tables,
           dependent: :destroy

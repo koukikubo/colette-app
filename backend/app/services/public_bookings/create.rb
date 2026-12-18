@@ -1,0 +1,78 @@
+module PublicBookings
+  class Create
+    class InvalidInput < StandardError; end
+    class SlotUnavailable < StandardError; end
+    class KeyConflict < StandardError; end
+    class Closed < StandardError; end
+
+    def initialize(rules:, key:, attributes:)
+      @rules = rules
+      @key = key
+      @attributes = attributes
+    end
+
+    def call
+      date, time, guest_count, name, phone = validated_input
+      key_digest = Digest::SHA256.hexdigest(@key)
+      # 推測可能な個人情報の単純ハッシュを残さず、再送キーで照合用ハッシュを作る。
+      request_digest = OpenSSL::HMAC.hexdigest("SHA256", @key, [ date.iso8601, time, guest_count, name, phone ].to_json)
+
+      Reservation.transaction do
+        Reservations::WriteLock.acquire!
+        previous = Reservation.find_by(public_booking_key_digest: key_digest)
+        if previous
+          raise KeyConflict unless ActiveSupport::SecurityUtils.secure_compare(previous.public_booking_request_digest, request_digest)
+
+          next previous.public_booking_reference
+        end
+        raise Closed unless @rules
+        raise SlotUnavailable if guest_count > @rules.max_guests
+
+        starts_at = @rules.slots(date).find { |slot| slot.strftime("%H:%M") == time }
+        raise SlotUnavailable unless starts_at
+        table = Availability.new(@rules, guest_count).table_at(starts_at)
+        raise SlotUnavailable unless table
+
+        # 既存の席割当バリデーションと予約保存を共有する。来店客はスタッフとして記録しない。
+        reservation = Reservations::CreateService.call(current_staff: nil, attributes: {
+          reservation_name: name, reservation_phone_number: phone,
+          starts_at: starts_at, ends_at: starts_at + @rules.duration_minutes.minutes,
+          guest_count: guest_count, restaurant_master_ids: [ table.id ],
+          requested_restaurant_master_type_id: table.restaurant_master_type_id,
+          reservation_status_id: active_code_id("reservation_status", "confirmed"),
+          reservation_route_id: active_code_id("reservation_route", "website"),
+          public_booking_reference: SecureRandom.hex(8).upcase,
+          public_booking_key_digest: key_digest,
+          public_booking_request_digest: request_digest
+        })
+        reservation.public_booking_reference
+      end
+    end
+
+    private
+
+    def validated_input
+      date = Rules.parse_date(@attributes[:date])
+      time = @attributes[:time]
+      guests = @attributes[:guest_count]
+      name = @attributes[:name]
+      phone = @attributes[:phone]
+      raise InvalidInput unless @key.is_a?(String) && /\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/i.match?(@key)
+      raise InvalidInput unless date && time.is_a?(String) && /\A[0-2]\d:[0-5]\d\z/.match?(time)
+      raise InvalidInput unless guests.is_a?(Integer) && (1..30).cover?(guests)
+      raise InvalidInput unless name.is_a?(String) && name.strip.length.between?(1, 50) && !/[\p{Cc}\p{Cf}]/.match?(name)
+      raise InvalidInput unless phone.is_a?(String) && phone.length <= 20 && /\A\+?[0-9 -]+\z/.match?(phone)
+
+      phone = phone.delete(" -")
+      raise InvalidInput unless /\A\+?[0-9]{10,15}\z/.match?(phone)
+
+      [ date, time, guests, name.strip, phone ]
+    end
+
+    def active_code_id(category, code)
+      id = StandardListMaster.active.joins(:standard_master)
+        .where(code: code, standard_masters: { system_key: category, active: true }).pick(:id)
+      id || raise(Closed)
+    end
+  end
+end

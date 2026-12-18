@@ -39,6 +39,7 @@ module Api
               resource.reservation_status
             ),
 
+          public_booking_reference: resource.public_booking_reference,
           reservation_route_id: resource.reservation_route_id,
           reservation_route:
             serialize_standard_list_master(

@@ -66,6 +66,7 @@ export type Reservation = {
   reservation_status: ReservationStandardListMaster | null;
 
   // 予約経路
+  public_booking_reference?: string | null;
   reservation_route_id: number | null;
   reservation_route: ReservationStandardListMaster | null;
 
@@ -96,8 +97,8 @@ export type Reservation = {
   lock_version: number;
 
   // 登録・更新担当者
-  created_by_staff: ReservationStaff;
-  updated_by_staff: ReservationStaff;
+  created_by_staff: ReservationStaff | null;
+  updated_by_staff: ReservationStaff | null;
 
   // 登録・更新日時
   created_at: string;

@@ -15,3 +15,6 @@ Rails.application.config.filter_parameters += [
 
 # 社内連絡と閲覧署名、検索本文もリクエストログへ残さない。
 Rails.application.config.filter_parameters += [ :notice, :notice_read, /\Aq\z/ ]
+
+# 公開予約の入力と内部プロキシの認証・再送ヘッダーを伏せる。
+Rails.application.config.filter_parameters += [ /\Abooking\z/, :public_booking, :idempotency ]

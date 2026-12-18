@@ -314,6 +314,12 @@ export function ReservationDetail({
                 label="予約経路"
                 value={reservation.reservation_route?.label ?? "未選択"}
               />
+              {reservation.public_booking_reference && (
+                <DetailItem
+                  label="Web予約番号"
+                  value={reservation.public_booking_reference}
+                />
+              )}
 
               <DetailItem
                 label="メニュー"

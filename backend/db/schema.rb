@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gist"
   enable_extension "pg_catalog.plpgsql"
@@ -173,7 +173,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_000000) do
     t.text "allergy_note"
     t.datetime "canceled_at"
     t.datetime "created_at", null: false
-    t.bigint "created_by_staff_id", null: false
+    t.bigint "created_by_staff_id"
     t.bigint "customer_id"
     t.datetime "details_confirmed_at"
     t.text "disliked_food_note"
@@ -193,20 +193,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_000000) do
     t.bigint "reservation_status_id", null: false
     t.datetime "starts_at", null: false
     t.datetime "updated_at", null: false
-    t.bigint "updated_by_staff_id", null: false
+    t.bigint "updated_by_staff_id"
     t.datetime "completed_at"
     t.string "cancellation_kind"
+    t.string "public_booking_reference"
+    t.string "public_booking_key_digest"
+    t.string "public_booking_request_digest"
     t.index ["canceled_at"], name: "index_reservations_on_canceled_at"
     t.index ["completed_at"], name: "index_reservations_on_completed_at"
     t.index ["created_by_staff_id"], name: "index_reservations_on_created_by_staff_id"
     t.index ["customer_id"], name: "index_reservations_on_customer_id"
     t.index ["menu_type_id"], name: "index_reservations_on_menu_type_id"
     t.index ["occasion_id"], name: "index_reservations_on_occasion_id"
+    t.index ["public_booking_key_digest"], name: "index_reservations_on_public_booking_key_digest", unique: true
+    t.index ["public_booking_reference"], name: "index_reservations_on_public_booking_reference", unique: true
     t.index ["requested_restaurant_master_type_id"], name: "idx_reservations_on_requested_table_type_id"
     t.index ["reservation_route_id"], name: "index_reservations_on_reservation_route_id"
     t.index ["reservation_status_id"], name: "index_reservations_on_reservation_status_id"
     t.index ["starts_at"], name: "index_reservations_on_starts_at"
     t.index ["updated_by_staff_id"], name: "index_reservations_on_updated_by_staff_id"
+    t.check_constraint "(num_nonnulls(public_booking_reference, public_booking_key_digest, public_booking_request_digest) = ANY (ARRAY[0, 3])) AND (public_booking_reference IS NOT NULL OR created_by_staff_id IS NOT NULL AND updated_by_staff_id IS NOT NULL)", name: "reservations_public_booking_provenance"
     t.check_constraint "NOT (completed_at IS NOT NULL AND canceled_at IS NOT NULL)", name: "check_reservations_not_completed_and_canceled"
     t.check_constraint "canceled_at IS NULL AND cancellation_kind IS NULL OR canceled_at IS NOT NULL AND cancellation_kind IS NOT NULL AND (cancellation_kind::text = ANY (ARRAY['regular'::character varying, 'no_show'::character varying, 'unknown'::character varying]::text[]))", name: "reservation_cancellation_kind_consistent"
     t.check_constraint "char_length(btrim(reservation_name::text)) > 0", name: "check_reservations_name_not_blank"

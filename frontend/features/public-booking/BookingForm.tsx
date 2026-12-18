@@ -1,0 +1,434 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { BookingAvailability, BookingReceipt } from "./types";
+import styles from "./booking.module.css";
+
+type Step = "choose" | "contact" | "review" | "done";
+type AvailabilityState =
+  | { status: "loading" }
+  | { status: "ready"; data: BookingAvailability }
+  | { status: "error"; message: string; closed: boolean };
+
+const API = "/api/v1/public_booking";
+const LOAD_ERROR = "空き状況を取得できませんでした。";
+const RETRY_BOOKING =
+  "予約の結果を確認できませんでした。同じ内容で再試行してください。";
+const STEPS = ["日時・人数", "お客様情報", "内容確認"];
+const DATE_LABEL = new Intl.DateTimeFormat("ja-JP", {
+  timeZone: "Asia/Tokyo",
+  month: "long",
+  day: "numeric",
+  weekday: "short",
+});
+
+export function BookingForm() {
+  const [step, setStep] = useState<Step>("choose");
+  const [availability, setAvailability] = useState<AvailabilityState>({
+    status: "loading",
+  });
+  const [limits, setLimits] = useState<BookingAvailability | null>(null);
+  const [date, setDate] = useState("");
+  const [people, setPeople] = useState(1);
+  const [time, setTime] = useState("");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [reload, setReload] = useState(0);
+  const [slotNotice, setSlotNotice] = useState("");
+  const [submitError, setSubmitError] = useState("");
+  const [uncertain, setUncertain] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [receipt, setReceipt] = useState<BookingReceipt | null>(null);
+  const idempotencyKey = useRef("");
+  const pending = useRef(false);
+  const panelHeading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (step === "choose" && !slotNotice) return;
+    panelHeading.current?.focus();
+  }, [step, slotNotice]);
+
+  useEffect(() => {
+    if (step !== "choose") return;
+    const controller = new AbortController();
+    let active = true;
+    const query = date
+      ? "?" + new URLSearchParams({ date, guest_count: String(people) })
+      : "";
+
+    void (async () => {
+      try {
+        const res = await fetch(API + query, {
+          cache: "no-store",
+          credentials: "omit",
+          signal: controller.signal,
+        });
+        const payload = await res.json();
+        if (!active) return;
+        if (!res.ok) {
+          const closed = payload.code === "booking_closed";
+          setAvailability({
+            status: "error",
+            closed,
+            message: payload.message ?? LOAD_ERROR,
+          });
+          return;
+        }
+        const data = payload.data as BookingAvailability;
+        setLimits(data);
+        if (!date) {
+          setDate(data.first_date);
+          setPeople(Math.min(2, data.max_guests));
+        } else {
+          setAvailability({ status: "ready", data });
+        }
+      } catch {
+        if (active)
+          setAvailability({
+            status: "error",
+            closed: false,
+            message: LOAD_ERROR,
+          });
+      }
+    })();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [date, people, reload, step]);
+
+  const changeSlot = () => {
+    setTime("");
+    setSlotNotice("");
+    setAvailability({ status: "loading" });
+  };
+
+  const showReview = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSubmitError("");
+    idempotencyKey.current = crypto.randomUUID();
+    setStep("review");
+  };
+
+  const submit = async () => {
+    if (pending.current) return;
+    pending.current = true;
+    setSaving(true);
+    setSubmitError("");
+    try {
+      const response = await fetch(API, {
+        method: "POST",
+        credentials: "omit",
+        cache: "no-store",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": idempotencyKey.current,
+        },
+        body: JSON.stringify({
+          booking: { date, time, guest_count: people, name, phone },
+        }),
+        signal: AbortSignal.timeout(16_000),
+      });
+      const payload = await response.json();
+      if (response.ok && typeof payload.data?.reference === "string") {
+        setReceipt(payload.data);
+        setUncertain(false);
+        setStep("done");
+        return;
+      }
+      if (payload.code === "slot_unavailable") {
+        setUncertain(false);
+        changeSlot();
+        setSlotNotice(payload.message);
+        setStep("choose");
+        return;
+      }
+      if (payload.code === "key_conflict" || response.status >= 500) {
+        setUncertain(true);
+      }
+      setSubmitError(payload.message ?? RETRY_BOOKING);
+    } catch {
+      setUncertain(true);
+      setSubmitError(RETRY_BOOKING);
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  };
+
+  const summary = date
+    ? `${DATE_LABEL.format(new Date(date + "T12:00:00+09:00"))} ・ ${time || "時間未選択"} ・ ${people}名`
+    : "";
+  const activeStep = step === "choose" ? 0 : step === "contact" ? 1 : 2;
+
+  return (
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <div className={styles.headerContent}>
+          <span className={styles.brand}>おおさか料理 淺井</span>
+          <span className={styles.headerLabel}>Web予約</span>
+        </div>
+      </header>
+      <main className={styles.main}>
+        <h1>お席のご予約</h1>
+        <p className={styles.intro}>ご希望の来店日時をお選びください。</p>
+        {step !== "done" && (
+          <ol className={styles.steps} aria-label="予約の進み具合">
+            {STEPS.map((label, index) => (
+              <li
+                key={label}
+                aria-current={activeStep === index ? "step" : undefined}
+              >
+                {label}
+              </li>
+            ))}
+          </ol>
+        )}
+        <section className={styles.card} aria-labelledby="booking-heading">
+          {step === "choose" && (
+            <>
+              <h2 id="booking-heading" ref={panelHeading} tabIndex={-1}>
+                空いている時間を選ぶ
+              </h2>
+              {slotNotice && (
+                <p role="alert" className={styles.notice}>
+                  {slotNotice}
+                </p>
+              )}
+              {limits && (
+                <div className={styles.fields}>
+                  <label>
+                    来店日
+                    <input
+                      type="date"
+                      min={limits.first_date}
+                      max={limits.last_date}
+                      value={date}
+                      onChange={(event) => {
+                        changeSlot();
+                        setDate(event.currentTarget.value);
+                      }}
+                    />
+                  </label>
+                  <label>
+                    人数
+                    <select
+                      value={people}
+                      onChange={(event) => {
+                        changeSlot();
+                        setPeople(Number(event.currentTarget.value));
+                      }}
+                    >
+                      {Array.from(
+                        { length: limits.max_guests },
+                        (_, index) => index + 1,
+                      ).map((count) => (
+                        <option key={count} value={count}>
+                          {count}名
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              )}
+              {availability.status === "loading" && (
+                <p role="status" className={styles.muted}>
+                  空き状況を確認しています…
+                </p>
+              )}
+              {availability.status === "error" && (
+                <div className={styles.stack}>
+                  <p role="alert">{availability.message}</p>
+                  {!availability.closed && (
+                    <button
+                      type="button"
+                      className={styles.primary}
+                      onClick={() => {
+                        setAvailability({ status: "loading" });
+                        setReload(reload + 1);
+                      }}
+                    >
+                      再取得する
+                    </button>
+                  )}
+                </div>
+              )}
+              {availability.status === "ready" && (
+                <>
+                  {availability.data.times.length ? (
+                    <>
+                      <p className={styles.muted}>ご来店時刻</p>
+                      <div
+                        role="group"
+                        className={styles.slots}
+                        aria-label="ご来店時刻"
+                      >
+                        {availability.data.times.map((slot) => (
+                          <button
+                            key={slot}
+                            type="button"
+                            className={styles.slot}
+                            aria-pressed={slot === time}
+                            onClick={() => {
+                              setTime(slot);
+                              setSlotNotice("");
+                            }}
+                          >
+                            {slot}
+                          </button>
+                        ))}
+                      </div>
+                      <p aria-live="polite" className={styles.selection}>
+                        {summary}
+                      </p>
+                      <button
+                        type="button"
+                        className={styles.primary}
+                        disabled={!time}
+                        onClick={() => setStep("contact")}
+                      >
+                        お客様情報へ進む
+                      </button>
+                    </>
+                  ) : (
+                    <p role="status">
+                      選べる時間がありません。別の日をお選びください。
+                    </p>
+                  )}
+                </>
+              )}
+            </>
+          )}
+          {step === "contact" && (
+            <>
+              <h2 id="booking-heading" ref={panelHeading} tabIndex={-1}>
+                お客様情報
+              </h2>
+              <p className={styles.selection}>{summary}</p>
+              <form onSubmit={showReview}>
+                <div className={styles.stack}>
+                  <label>
+                    お名前
+                    <input
+                      autoComplete="name"
+                      required
+                      maxLength={50}
+                      value={name}
+                      onChange={(event) => setName(event.currentTarget.value)}
+                    />
+                  </label>
+                  <label>
+                    電話番号
+                    <input
+                      type="tel"
+                      autoComplete="tel"
+                      required
+                      maxLength={20}
+                      value={phone}
+                      onChange={(event) => setPhone(event.currentTarget.value)}
+                    />
+                  </label>
+                </div>
+                <button type="submit" className={styles.primary}>
+                  予約内容を確認する
+                </button>
+              </form>
+              <button
+                type="button"
+                className={styles.back}
+                onClick={() => {
+                  changeSlot();
+                  setStep("choose");
+                }}
+              >
+                日時・人数を変更
+              </button>
+            </>
+          )}
+          {step === "review" && (
+            <>
+              <h2 id="booking-heading" ref={panelHeading} tabIndex={-1}>
+                この内容で予約しますか？
+              </h2>
+              <dl className={styles.details}>
+                <dt>来店日時</dt>
+                <dd>{summary}</dd>
+                <dt>お名前</dt>
+                <dd>{name}</dd>
+                <dt>電話番号</dt>
+                <dd>{phone}</dd>
+              </dl>
+              {submitError && (
+                <p role="alert" className={styles.notice}>
+                  {submitError}
+                </p>
+              )}
+              <button
+                type="button"
+                className={styles.primary}
+                disabled={saving}
+                onClick={() => void submit()}
+              >
+                {saving
+                  ? "送信中…"
+                  : uncertain
+                    ? "同じ内容で再試行する"
+                    : "この内容で予約する"}
+              </button>
+              {!uncertain && (
+                <button
+                  type="button"
+                  className={styles.back}
+                  disabled={saving}
+                  onClick={() => setStep("contact")}
+                >
+                  お客様情報を修正
+                </button>
+              )}
+            </>
+          )}
+          {step === "done" && receipt && (
+            <>
+              <div className={styles.done} aria-hidden="true">
+                ✓
+              </div>
+              <h2 id="booking-heading" ref={panelHeading} tabIndex={-1}>
+                予約が確定しました
+              </h2>
+              <p className={styles.muted}>
+                お問い合わせの際は予約番号をお伝えください。
+              </p>
+              <dl className={styles.details}>
+                <dt>予約番号</dt>
+                <dd>{receipt.reference}</dd>
+                <dt>来店日時</dt>
+                <dd>{summary}</dd>
+                <dt>お名前</dt>
+                <dd>{name}</dd>
+              </dl>
+              <button
+                type="button"
+                className={styles.primary}
+                onClick={() => {
+                  setReceipt(null);
+                  setName("");
+                  setPhone("");
+                  setUncertain(false);
+                  changeSlot();
+                  setStep("choose");
+                }}
+              >
+                最初の画面へ
+              </button>
+            </>
+          )}
+        </section>
+        {step === "contact" && (
+          <p className={styles.smallPrint}>
+            お名前と電話番号は、予約の受付とご連絡に使用します。
+          </p>
+        )}
+      </main>
+    </div>
+  );
+}
