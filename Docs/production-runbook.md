@@ -98,13 +98,18 @@ RAILS_ENV=production bundle exec rails runner 'DailyRfUpdateJob.perform_later("2
     "weekdays": [2, 3, 4, 5, 6],
     "start_times": ["18:00", "19:30"],
     "duration_minutes": 90,
-    "max_guests": 4,
+    "max_guests": 6,
     "lead_minutes": 120,
     "advance_days": 30,
     "closed_dates": [],
-    "table_codes": ["T01", "T02"]
+    "table_codes": ["T01", "T02", "T03"],
+    "table_combinations": [
+      { "codes": ["T01", "T02"], "max_guests": 6 },
+      { "codes": ["T02", "T03"], "max_guests": 6 }
+    ]
   }
   ```
+- `table_combinations` は、隣り合い実際に寄せて使える席だけを登録する（省略・空配列なら組み合わせない）。席コードは `table_codes` にも含め、席種は揃える。組み合わせの `max_guests` は寄せた状態で座れる人数とし、席定員の合計を超える分は受け付けない。全体の `max_guests` はWebで選べる人数の上限なので、組み合わせで受ける最大人数以上にする。席種が異なる組み合わせと、停止中の席を含む組み合わせは空き枠に出ない。
 - DBマイグレーションを適用し、「予約確定」と「公式HP」の基本コードを有効にする。公開受付で使う実席を明示する。緊急停止は `PUBLIC_BOOKING_RULES` を外して反映する。すでに成立した予約は台帳に残る。
 - 専用ホストではHTTPをHTTPSへリダイレクトし、HSTSを設定する。TLS終端後のNext/Rails間は同一の隔離済みコンテナネットワークに置く。ホストをまたぐ場合は保護された通信経路を用いる。HTTPS、送信本文・プロキシログの個人情報フィルター、DB・バックアップの保存時暗号化、復旧手順を、合成データで確認してから公開する。
 - 予約情報は既存予約と同じDBに保存する。DB・バックアップの保存時暗号化は配置先で有効にする。公開URL・プロキシ・監視ツールに本文や内部認証ヘッダーを保存しない。受付件数・制限・エラー率を監視する。

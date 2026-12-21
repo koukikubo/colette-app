@@ -102,6 +102,82 @@ RSpec.describe "公式HP予約", type: :request do
     end
   end
 
+  context "隣り合う席の組み合わせを登録した場合" do
+    let(:neighbor) { create(:restaurant_master, restaurant_master_type: type, capacity: 4) }
+    let(:combination) { { codes: [ table.code, neighbor.code ], max_guests: 6 } }
+    let(:table_codes) { [ table.code, neighbor.code ] }
+    let(:rules) do
+      { weekdays: [ start_date.wday ], start_times: %w[18:00 20:00], duration_minutes: 90, max_guests: 8,
+        lead_minutes: 30, advance_days: 30, closed_dates: [], table_codes: table_codes,
+        table_combinations: [ combination ] }.to_json
+    end
+
+    def times_for(guest_count)
+      get route, params: { date: start_date.iso8601, guest_count: guest_count.to_s }, headers: proxy_headers
+      expect(response).to have_http_status(:ok), response.body
+      response.parsed_body.dig("data", "times")
+    end
+
+    def booked_tables
+      expect(response).to have_http_status(:created), response.body
+      Reservation.find_by!(public_booking_reference: response.parsed_body.dig("data", "reference")).restaurant_masters
+    end
+
+    it "1卓に収まらない人数を組み合わせで確保し、両方の席を埋める" do
+      expect(times_for(5)).to eq(%w[18:00 20:00])
+      book(booking.merge(guest_count: 5))
+      expect(booked_tables).to contain_exactly(table, neighbor)
+      expect(times_for(2)).to eq([ "20:00" ])
+      expect(times_for(5)).to eq([ "20:00" ])
+    end
+
+    it "1卓に収まる人数では組み合わせを使わない" do
+      book(booking.merge(guest_count: 4))
+      expect(booked_tables).to eq([ table ])
+    end
+
+    context "1卓で収まる大きい席もある場合" do
+      let(:room) { create(:restaurant_master, restaurant_master_type: type, capacity: 8) }
+      let(:table_codes) { [ table.code, neighbor.code, room.code ] }
+
+      it "組み合わせより1卓を優先する" do
+        book(booking.merge(guest_count: 5))
+        expect(booked_tables).to eq([ room ])
+      end
+    end
+
+    it "組み合わせの片方が埋まっている時間帯を出さず、保存も拒否する" do
+      create(:reservation, requested_restaurant_master_type: type, restaurant_masters: [ neighbor ],
+        reservation_status: StandardListMaster.find_by!(code: "confirmed"),
+        starts_at: start_date.beginning_of_day + 18.hours, ends_at: start_date.beginning_of_day + 19.hours)
+      expect(times_for(5)).to eq([ "20:00" ])
+      expect(times_for(4)).to eq(%w[18:00 20:00])
+      expect { book(booking.merge(guest_count: 5)) }.not_to change(Reservation, :count)
+      expect(response.parsed_body["code"]).to eq("slot_unavailable")
+    end
+
+    it "席定員の合計に収まっても、組み合わせの定員を超える人数は受け付けない" do
+      expect(times_for(6)).to eq(%w[18:00 20:00])
+      expect(times_for(7)).to eq([])
+    end
+
+    it "組み合わせの定員が席定員の合計より大きくても、合計を超えて受け付けない" do
+      neighbor.update!(capacity: 1)
+      expect(times_for(5)).to eq(%w[18:00 20:00])
+      expect(times_for(6)).to eq([])
+    end
+
+    context "席種が異なる席を登録した場合" do
+      let(:other_type) { create(:standard_list_master, standard_master: type.standard_master) }
+      let(:neighbor) { create(:restaurant_master, restaurant_master_type: other_type, capacity: 4) }
+
+      it "組み合わせない" do
+        expect(times_for(4)).to eq(%w[18:00 20:00])
+        expect(times_for(5)).to eq([])
+      end
+    end
+  end
+
   it "取り消された予約への再送を成立済みとして返さない" do
     book
     expect(response).to have_http_status(:created), response.body

@@ -36,15 +36,15 @@ module PublicBookings
         raise SlotUnavailable unless starts_at
         # 再読込や別タブで再送キーが変わっても、同じ連絡先の重なる予約を二重に確保しない。
         raise AlreadyBooked if overlapping_booking?(phone, starts_at)
-        table = Availability.new(@rules, guest_count).table_at(starts_at)
-        raise SlotUnavailable unless table
+        tables = Availability.new(@rules, guest_count).tables_at(starts_at)
+        raise SlotUnavailable unless tables
 
         # 既存の席割当バリデーションと予約保存を共有する。来店客はスタッフとして記録しない。
         reservation = Reservations::CreateService.call(current_staff: nil, attributes: {
           reservation_name: name, reservation_phone_number: phone,
           starts_at: starts_at, ends_at: starts_at + @rules.duration_minutes.minutes,
-          guest_count: guest_count, restaurant_master_ids: [ table.id ],
-          requested_restaurant_master_type_id: table.restaurant_master_type_id,
+          guest_count: guest_count, restaurant_master_ids: tables.map(&:id),
+          requested_restaurant_master_type_id: tables.first.restaurant_master_type_id,
           reservation_status_id: active_code_id("reservation_status", "confirmed"),
           reservation_route_id: active_code_id("reservation_route", "website"),
           public_booking_reference: SecureRandom.hex(8).upcase,

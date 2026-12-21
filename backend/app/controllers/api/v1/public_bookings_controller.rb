@@ -45,7 +45,7 @@ class Api::V1::PublicBookingsController < ActionController::API
         raise PublicBookings::Create::InvalidInput
       end
       availability = PublicBookings::Availability.new(rules, count.to_i)
-      data[:times] = rules.slots(date).select { |time| availability.table_at(time) }.map { |time| time.strftime("%H:%M") }
+      data[:times] = rules.slots(date).select { |time| availability.tables_at(time) }.map { |time| time.strftime("%H:%M") }
     end
     render json: { status: "success", data: data }
   end

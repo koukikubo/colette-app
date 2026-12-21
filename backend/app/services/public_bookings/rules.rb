@@ -1,10 +1,12 @@
 module PublicBookings
   class Rules
     KEYS = %w[weekdays start_times duration_minutes max_guests lead_minutes advance_days closed_dates table_codes].freeze
+    OPTIONAL_KEYS = %w[table_combinations].freeze
+    COMBINATION_KEYS = %w[codes max_guests].freeze
 
     def self.load(raw = ENV["PUBLIC_BOOKING_RULES"])
       config = JSON.parse(raw.to_s)
-      return unless config.is_a?(Hash) && config.keys.sort == KEYS.sort
+      return unless config.is_a?(Hash) && (config.keys - OPTIONAL_KEYS).sort == KEYS.sort
 
       rules = new(config)
       rules if rules.valid?
@@ -31,12 +33,18 @@ module PublicBookings
         integer_in?("max_guests", 1..30) &&
         integer_in?("lead_minutes", 0..10_080) &&
         integer_in?("advance_days", 1..365) &&
-        @config["start_times"].all? { |value| minutes(value) + duration_minutes <= 1440 }
+        @config["start_times"].all? { |value| minutes(value) + duration_minutes <= 1440 } &&
+        valid_combinations?
     end
 
     def max_guests = @config.fetch("max_guests")
     def duration_minutes = @config.fetch("duration_minutes")
     def table_codes = @config.fetch("table_codes")
+
+    # 店舗が実際に寄せて使える席の組み合わせ。寄せた後の定員は席定員の合計と異なるため個別に持つ。
+    def table_combinations
+      @config.fetch("table_combinations", []).map { |combination| { codes: combination["codes"], max_guests: combination["max_guests"] } }
+    end
 
     def date_range
       today = Time.zone.today
@@ -59,6 +67,20 @@ module PublicBookings
     def minutes(value)
       hours, minutes = value.split(":").map(&:to_i)
       hours * 60 + minutes
+    end
+
+    def valid_combinations?
+      combinations = @config.fetch("table_combinations", [])
+      return false unless combinations.is_a?(Array)
+
+      combinations.all? do |combination|
+        next false unless combination.is_a?(Hash) && combination.keys.sort == COMBINATION_KEYS
+
+        codes = combination["codes"]
+        guests = combination["max_guests"]
+        codes.is_a?(Array) && codes.size >= 2 && codes.uniq == codes && (codes - table_codes).empty? &&
+          guests.is_a?(Integer) && (1..30).cover?(guests)
+      end && combinations.map { |combination| combination["codes"].sort }.uniq.size == combinations.size
     end
 
     def integer_in?(key, range)
