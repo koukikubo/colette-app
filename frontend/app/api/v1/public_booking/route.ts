@@ -68,6 +68,10 @@ async function forward({ url, headers }: Upstream, body?: string) {
           "この時間は受付できなくなりました。空き枠を選び直してください。",
         key_conflict:
           "送信済みの予約内容と一致しません。店舗にお問い合わせください。",
+        already_booked:
+          "同じお電話番号で、この時間帯のご予約を承っています。変更・追加は店舗にお問い合わせください。",
+        booking_canceled:
+          "このご予約は取り消されています。詳しくは店舗にお問い合わせください。",
         booking_closed: CLOSED,
         rate_limited: "しばらく待ってから再試行してください。",
       };

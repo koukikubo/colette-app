@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { BookingAvailability, BookingReceipt } from "./types";
+import { forgetResendKey, resendKeyFor } from "./resend-key";
 import styles from "./booking.module.css";
 
 type Step = "choose" | "contact" | "review" | "done";
@@ -39,7 +40,6 @@ export function BookingForm() {
   const [uncertain, setUncertain] = useState(false);
   const [saving, setSaving] = useState(false);
   const [receipt, setReceipt] = useState<BookingReceipt | null>(null);
-  const idempotencyKey = useRef("");
   const pending = useRef(false);
   const panelHeading = useRef<HTMLHeadingElement>(null);
 
@@ -106,7 +106,6 @@ export function BookingForm() {
   const showReview = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitError("");
-    idempotencyKey.current = crypto.randomUUID();
     setStep("review");
   };
 
@@ -116,21 +115,23 @@ export function BookingForm() {
     setSaving(true);
     setSubmitError("");
     try {
+      const body = JSON.stringify({
+        booking: { date, time, guest_count: people, name, phone },
+      });
       const response = await fetch(API, {
         method: "POST",
         credentials: "omit",
         cache: "no-store",
         headers: {
           "Content-Type": "application/json",
-          "Idempotency-Key": idempotencyKey.current,
+          "Idempotency-Key": await resendKeyFor(body),
         },
-        body: JSON.stringify({
-          booking: { date, time, guest_count: people, name, phone },
-        }),
+        body,
         signal: AbortSignal.timeout(16_000),
       });
       const payload = await response.json();
       if (response.ok && typeof payload.data?.reference === "string") {
+        forgetResendKey();
         setReceipt(payload.data);
         setUncertain(false);
         setStep("done");
@@ -141,6 +142,16 @@ export function BookingForm() {
         changeSlot();
         setSlotNotice(payload.message);
         setStep("choose");
+        return;
+      }
+      if (
+        payload.code === "already_booked" ||
+        payload.code === "booking_canceled"
+      ) {
+        // 受付済み・取消済みは結果が確定しているため、再試行を促さない。
+        forgetResendKey();
+        setUncertain(false);
+        setSubmitError(payload.message);
         return;
       }
       if (payload.code === "key_conflict" || response.status >= 500) {

@@ -4,6 +4,8 @@ module PublicBookings
     class SlotUnavailable < StandardError; end
     class KeyConflict < StandardError; end
     class Closed < StandardError; end
+    class AlreadyBooked < StandardError; end
+    class Canceled < StandardError; end
 
     def initialize(rules:, key:, attributes:)
       @rules = rules
@@ -22,6 +24,8 @@ module PublicBookings
         previous = Reservation.find_by(public_booking_key_digest: key_digest)
         if previous
           raise KeyConflict unless ActiveSupport::SecurityUtils.secure_compare(previous.public_booking_request_digest, request_digest)
+          # 店舗が取り消した予約を、再送への応答で成立済みと案内しない。
+          raise Canceled if previous.canceled_at
 
           next previous.public_booking_reference
         end
@@ -30,6 +34,8 @@ module PublicBookings
 
         starts_at = @rules.slots(date).find { |slot| slot.strftime("%H:%M") == time }
         raise SlotUnavailable unless starts_at
+        # 再読込や別タブで再送キーが変わっても、同じ連絡先の重なる予約を二重に確保しない。
+        raise AlreadyBooked if overlapping_booking?(phone, starts_at)
         table = Availability.new(@rules, guest_count).table_at(starts_at)
         raise SlotUnavailable unless table
 
@@ -67,6 +73,15 @@ module PublicBookings
       raise InvalidInput unless /\A\+?[0-9]{10,15}\z/.match?(phone)
 
       [ date, time, guests, name.strip, phone ]
+    end
+
+    # スタッフ入力の電話番号は区切り文字を含みうるため、数字だけで比較する。経路を問わず電話予約とも重複させない。
+    def overlapping_booking?(phone, starts_at)
+      ends_at = starts_at + @rules.duration_minutes.minutes
+      Reservation.active.where(completed_at: nil)
+        .where("starts_at < ? AND ends_at > ?", ends_at, starts_at)
+        .where("regexp_replace(reservation_phone_number, '[^0-9]', '', 'g') = ?", phone.delete("+"))
+        .exists?
     end
 
     def active_code_id(category, code)

@@ -18,6 +18,14 @@ class Api::V1::PublicBookingsController < ActionController::API
     error(:conflict, "key_conflict", "送信済みの予約内容と一致しません。店舗にお問い合わせください。")
   end
 
+  rescue_from PublicBookings::Create::AlreadyBooked do
+    error(:conflict, "already_booked", "同じお電話番号で、この時間帯のご予約を承っています。変更・追加は店舗にお問い合わせください。")
+  end
+
+  rescue_from PublicBookings::Create::Canceled do
+    error(:conflict, "booking_canceled", "このご予約は取り消されています。詳しくは店舗にお問い合わせください。")
+  end
+
   rescue_from PublicBookings::Create::Closed do
     error(:service_unavailable, "booking_closed", "現在Web予約を受け付けていません。")
   end

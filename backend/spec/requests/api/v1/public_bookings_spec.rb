@@ -58,7 +58,8 @@ RSpec.describe "公式HP予約", type: :request do
 
     get route, params: { date: start_date.iso8601, guest_count: "2" }, headers: proxy_headers
     expect(response.parsed_body.dig("data", "times")).to eq([ "20:00" ])
-    post route, params: { booking: booking }, headers: headers.merge("Idempotency-Key" => SecureRandom.uuid), as: :json
+    post route, params: { booking: booking.merge(phone: "090-1111-2222") },
+      headers: headers.merge("Idempotency-Key" => SecureRandom.uuid), as: :json
     expect(response).to have_http_status(:conflict)
     expect(response.parsed_body["code"]).to eq("slot_unavailable")
 
@@ -68,6 +69,49 @@ RSpec.describe "公式HP予約", type: :request do
     staff_detail = response.parsed_body.dig("data", "reservation")
     expect(staff_detail["public_booking_reference"]).to eq(receipt["reference"])
     expect(staff_detail.keys).not_to include("public_booking_key_digest", "public_booking_request_digest")
+  end
+
+  context "再読込や別タブで再送キーが変わった場合" do
+    let!(:second_table) { create(:restaurant_master, restaurant_master_type: type, capacity: 4) }
+    let(:rules) do
+      { weekdays: [ start_date.wday ], start_times: %w[18:00 20:00], duration_minutes: 90, max_guests: 4,
+        lead_minutes: 30, advance_days: 30, closed_dates: [], table_codes: [ table.code, second_table.code ] }.to_json
+    end
+
+    def book_with_new_key(details = booking)
+      post route, params: { booking: details }, headers: headers.merge("Idempotency-Key" => SecureRandom.uuid), as: :json
+    end
+
+    it "空席が残っていても同じ電話番号の重なる予約を二重に確保しない" do
+      expect { book }.to change(Reservation, :count).by(1)
+      expect { book_with_new_key }.not_to change(Reservation, :count)
+      expect(response).to have_http_status(:conflict)
+      expect(response.parsed_body["code"]).to eq("already_booked")
+      expect(response.parsed_body["message"]).not_to include(booking[:name])
+
+      expect { book_with_new_key(booking.merge(time: "20:00")) }.to change(Reservation, :count).by(1)
+      expect(response).to have_http_status(:created), response.body
+    end
+
+    it "区切り文字付きで登録された電話予約とも重複を判定する" do
+      create(:reservation, requested_restaurant_master_type: type, reservation_phone_number: "090-0000-0000",
+        reservation_status: StandardListMaster.find_by!(code: "confirmed"),
+        starts_at: start_date.beginning_of_day + 18.hours + 30.minutes, ends_at: start_date.beginning_of_day + 20.hours)
+      expect { book }.not_to change(Reservation, :count)
+      expect(response.parsed_body["code"]).to eq("already_booked")
+    end
+  end
+
+  it "取り消された予約への再送を成立済みとして返さない" do
+    book
+    expect(response).to have_http_status(:created), response.body
+    reservation = Reservation.find_by!(public_booking_reference: response.parsed_body.dig("data", "reference"))
+    reservation.update_columns(canceled_at: Time.current, cancellation_kind: "regular")
+
+    expect { book }.not_to change(Reservation, :count)
+    expect(response).to have_http_status(:conflict)
+    expect(response.parsed_body["code"]).to eq("booking_canceled")
+    expect(response.parsed_body["data"]).to be_nil
   end
 
   it "プロキシ認証なしのアクセスと既存のスタッフ用予約一覧を公開しない" do

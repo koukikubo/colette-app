@@ -98,6 +98,21 @@ it("異なるOrigin、URLに入力を含む送信、サイズ超過を上流へ�
   expect(upstream).not.toHaveBeenCalled();
 });
 
+it.each(["already_booked", "booking_canceled"])(
+  "受付済み・取消済みの%sを確定した結果として固定文言で返す",
+  async (code) => {
+    upstream.mockResolvedValue(
+      Response.json({ code, message: booking.name }, { status: 409 }),
+    );
+    const response = await POST(submission());
+    const payload = await response.json();
+    expect(response.status).toBe(409);
+    expect(payload.code).toBe(code);
+    expect(payload.message).toContain("店舗にお問い合わせください");
+    expect(payload.message).not.toContain(booking.name);
+  },
+);
+
 it("空き照会を段階的に閉じ、同じエラーコードでも内部例外や入力を返さない", async () => {
   const request = new Request(
     endpoint + "?date=2026-12-25&guest_count=2&ignored=1",

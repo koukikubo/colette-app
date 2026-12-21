@@ -24,7 +24,8 @@ RSpec.describe "電話とWeb予約の並行登録", type: :model do
         })
       else
         PublicBookings::Create.new(rules: rules, key: SecureRandom.uuid,
-          attributes: { date: date.iso8601, time: "18:00", guest_count: 2, name: @marker, phone: "09000000000" }).call
+          # 別のお客様として席だけを取り合う。同じ電話番号の重複は public_bookings_spec で確認する。
+          attributes: { date: date.iso8601, time: "18:00", guest_count: 2, name: @marker, phone: "09011112222" }).call
       end
       :created
     rescue ActiveRecord::RecordInvalid, PublicBookings::Create::SlotUnavailable
