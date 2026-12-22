@@ -38,6 +38,8 @@ export function BookingForm() {
   const [slotNotice, setSlotNotice] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [uncertain, setUncertain] = useState(false);
+  // 受付済み・取消済みと確定した申込みは、同じ内容では送り直させない。
+  const [settled, setSettled] = useState(false);
   const [saving, setSaving] = useState(false);
   const [receipt, setReceipt] = useState<BookingReceipt | null>(null);
   const pending = useRef(false);
@@ -46,7 +48,7 @@ export function BookingForm() {
   useEffect(() => {
     if (step === "choose" && !slotNotice) return;
     panelHeading.current?.focus();
-  }, [step, slotNotice]);
+  }, [step, slotNotice, settled]);
 
   useEffect(() => {
     if (step !== "choose") return;
@@ -103,9 +105,15 @@ export function BookingForm() {
     setAvailability({ status: "loading" });
   };
 
+  const returnToChoose = () => {
+    changeSlot();
+    setStep("choose");
+  };
+
   const showReview = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSubmitError("");
+    setSettled(false);
     setStep("review");
   };
 
@@ -148,9 +156,10 @@ export function BookingForm() {
         payload.code === "already_booked" ||
         payload.code === "booking_canceled"
       ) {
-        // 受付済み・取消済みは結果が確定しているため、再試行を促さない。
-        forgetResendKey();
+        // 取消済みのキーは残す。捨てると、同じ内容の再送が新しい予約として成立する。
+        if (payload.code === "already_booked") forgetResendKey();
         setUncertain(false);
+        setSettled(true);
         setSubmitError(payload.message);
         return;
       }
@@ -347,10 +356,7 @@ export function BookingForm() {
               <button
                 type="button"
                 className={styles.back}
-                onClick={() => {
-                  changeSlot();
-                  setStep("choose");
-                }}
+                onClick={returnToChoose}
               >
                 日時・人数を変更
               </button>
@@ -359,7 +365,9 @@ export function BookingForm() {
           {step === "review" && (
             <>
               <h2 id="booking-heading" ref={panelHeading} tabIndex={-1}>
-                この内容で予約しますか？
+                {settled
+                  ? "ご予約の状況をご確認ください"
+                  : "この内容で予約しますか？"}
               </h2>
               <dl className={styles.details}>
                 <dt>来店日時</dt>
@@ -374,18 +382,30 @@ export function BookingForm() {
                   {submitError}
                 </p>
               )}
-              <button
-                type="button"
-                className={styles.primary}
-                disabled={saving}
-                onClick={() => void submit()}
-              >
-                {saving
-                  ? "送信中…"
-                  : uncertain
-                    ? "同じ内容で再試行する"
-                    : "この内容で予約する"}
-              </button>
+              {settled ? (
+                <button
+                  key="change"
+                  type="button"
+                  className={styles.primary}
+                  onClick={returnToChoose}
+                >
+                  日時・人数を変更
+                </button>
+              ) : (
+                <button
+                  key="submit"
+                  type="button"
+                  className={styles.primary}
+                  disabled={saving}
+                  onClick={() => void submit()}
+                >
+                  {saving
+                    ? "送信中…"
+                    : uncertain
+                      ? "同じ内容で再試行する"
+                      : "この内容で予約する"}
+                </button>
+              )}
               {!uncertain && (
                 <button
                   type="button"
