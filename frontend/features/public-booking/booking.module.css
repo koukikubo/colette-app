@@ -102,7 +102,8 @@
 }
 .fields {
   display: grid;
-  grid-template-columns: 1.15fr 1fr;
+  /* 幅320pxでも日付が途中で切れない幅を確保する。 */
+  grid-template-columns: minmax(160px, 1.15fr) minmax(0, 1fr);
   gap: 10px;
   margin-bottom: 16px;
 }
@@ -112,7 +113,8 @@
   font-weight: 600;
   min-width: 0;
 }
-.page :is(button, input, select) {
+/* 詳細度を上げず、.primary などの文字色を優先させる。 */
+.page :where(button, input, select) {
   font: inherit;
   color: inherit;
 }
@@ -121,6 +123,8 @@
   min-width: 0;
   padding: 9px 10px;
   height: 43px;
+  /* 16px未満だとiPhoneが入力時に画面を拡大する。 */
+  font-size: 16px;
   border: 1px solid var(--line);
   background: white;
   border-radius: 8px;
