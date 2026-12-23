@@ -16,4 +16,6 @@ export type BookingLookup = {
   time: string;
   guest_count: number;
   state: "cancelable" | "canceled" | "closed";
+  // 照会した内容のまま取り消すための版。
+  lock_version: number;
 };

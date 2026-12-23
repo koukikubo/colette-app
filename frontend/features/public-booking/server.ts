@@ -17,6 +17,7 @@ const MESSAGES = {
     "ご予約が見つかりません。予約番号と電話番号を確認してください。",
   cancel_refused:
     "このご予約はWebでは取り消せません。店舗にお問い合わせください。",
+  booking_changed: "ご予約の内容が変更されています。もう一度確認してください。",
   rate_limited: "しばらく待ってから再試行してください。",
 };
 
@@ -157,28 +158,42 @@ export async function postCancellation(
   let body: string;
   try {
     const { cancellation } = (await readBody(request)) as {
-      cancellation: { reference: unknown; phone: unknown };
+      cancellation: {
+        reference: unknown;
+        phone: unknown;
+        lock_version?: unknown;
+      };
     };
-    const { reference, phone } = cancellation;
-    if (typeof reference !== "string" || typeof phone !== "string")
+    const { reference, phone, lock_version } = cancellation;
+    if (
+      typeof reference !== "string" ||
+      typeof phone !== "string" ||
+      (action === "/cancel" && !Number.isInteger(lock_version))
+    )
       throw new Error();
-    body = JSON.stringify({ cancellation: { reference, phone } });
+    body = JSON.stringify({
+      cancellation:
+        action === "/cancel"
+          ? { reference, phone, lock_version }
+          : { reference, phone },
+    });
   } catch {
     return failure(400, "invalid_input", "入力内容を確認してください。");
   }
   target.headers.set("Content-Type", "application/json");
   return forward(
     target,
-    ({ date, time, guest_count, state }) => {
+    ({ date, time, guest_count, state, lock_version }) => {
       if (
         typeof date === "string" &&
         /^\d{4}-\d{2}-\d{2}$/.test(date) &&
         typeof time === "string" &&
         /^\d{2}:\d{2}$/.test(time) &&
         Number.isInteger(guest_count) &&
+        Number.isInteger(lock_version) &&
         STATES.includes(state as string)
       )
-        return { date, time, guest_count, state };
+        return { date, time, guest_count, state, lock_version };
     },
     body,
   );

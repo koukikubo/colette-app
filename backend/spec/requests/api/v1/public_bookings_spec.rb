@@ -192,8 +192,9 @@ RSpec.describe "公式HP予約", type: :request do
       @reference = response.parsed_body.dig("data", "reference")
     end
 
-    def send_cancellation(action, reference: @reference, phone: "09000000000")
-      post "#{route}/#{action}", params: { cancellation: { reference: reference, phone: phone } }, headers: proxy_headers, as: :json
+    def send_cancellation(action, reference: @reference, phone: "09000000000", lock_version: reservation.lock_version)
+      post "#{route}/#{action}", params: { cancellation: { reference: reference, phone: phone, lock_version: lock_version } },
+        headers: proxy_headers, as: :json
     end
 
     def times_for(guest_count)
@@ -207,11 +208,11 @@ RSpec.describe "公式HP予約", type: :request do
       expect { send_cancellation("lookup", reference: @reference.downcase, phone: "090-0000-0000") }
         .not_to change { reservation.reload.canceled_at }
       expect(response).to have_http_status(:ok), response.body
-      expect(response.parsed_body["data"]).to eq(details.merge("state" => "cancelable"))
+      expect(response.parsed_body["data"]).to eq(details.merge("state" => "cancelable", "lock_version" => 0))
 
       send_cancellation("cancel")
       expect(response).to have_http_status(:ok), response.body
-      expect(response.parsed_body["data"]).to eq(details.merge("state" => "canceled"))
+      expect(response.parsed_body["data"]).to eq(details.merge("state" => "canceled", "lock_version" => 1))
       expect(response.headers["Cache-Control"]).to eq("no-store")
       expect(reservation.reload).to have_attributes(visit_result: "canceled", cancellation_kind: "regular")
       expect(times_for(2)).to eq(%w[18:00 20:00])
@@ -222,9 +223,29 @@ RSpec.describe "公式HP予約", type: :request do
       expect(response).to have_http_status(:created), response.body
     end
 
+    it "照会後にスタッフが変更した予約は、もう一度確認するまで取り消さない" do
+      send_cancellation("lookup")
+      shown = response.parsed_body.dig("data", "lock_version")
+      reservation.update!(guest_count: 3)
+
+      [ shown, nil, shown.to_s ].each do |version|
+        send_cancellation("cancel", lock_version: version)
+        expect(response).to have_http_status(:conflict)
+        expect(response.parsed_body["code"]).to eq("booking_changed")
+      end
+      expect(reservation.reload.canceled_at).to be_nil
+      expect(ReservationResultChange.where(reservation: reservation)).to be_empty
+
+      send_cancellation("lookup")
+      expect(response.parsed_body["data"]).to include("guest_count" => 3, "state" => "cancelable")
+      send_cancellation("cancel", lock_version: response.parsed_body.dig("data", "lock_version"))
+      expect(response.parsed_body.dig("data", "state")).to eq("canceled")
+    end
+
     it "再送しても履歴を増やさず、スタッフにはお客様の操作として示す" do
       2.times do
-        send_cancellation("cancel")
+        # 応答を失った再送は、取り消し前の版のまま届く。
+        send_cancellation("cancel", lock_version: 0)
         expect(response.parsed_body.dig("data", "state")).to eq("canceled")
       end
       login!

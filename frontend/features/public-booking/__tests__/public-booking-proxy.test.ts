@@ -126,10 +126,12 @@ it.each([
       time: "18:00",
       guest_count: 2,
       state: "cancelable",
+      lock_version: 4,
     };
     const cancellation = {
       reference: "1234567890ABCDEF",
       phone: "09000000000",
+      ...(action === "cancel" && { lock_version: 4 }),
     };
     upstream.mockResolvedValue(
       Response.json({

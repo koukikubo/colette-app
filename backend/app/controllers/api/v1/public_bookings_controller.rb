@@ -38,6 +38,10 @@ class Api::V1::PublicBookingsController < ActionController::API
     error(:conflict, "cancel_refused", "このご予約はWebでは取り消せません。店舗にお問い合わせください。")
   end
 
+  rescue_from PublicBookings::Cancellation::Changed do
+    error(:conflict, "booking_changed", "ご予約の内容が変更されています。もう一度確認してください。")
+  end
+
   rescue_from ActiveRecord::RecordInvalid, ActiveRecord::RecordNotFound do
     error(:conflict, "slot_unavailable", "この時間は受付できなくなりました。空き枠を選び直してください。")
   end
@@ -89,7 +93,7 @@ class Api::V1::PublicBookingsController < ActionController::API
   def cancellation
     require_json_body
     PublicBookings::Cancellation.new(
-      rules: PublicBookings::Rules.load, attributes: params.expect(cancellation: %i[reference phone])
+      rules: PublicBookings::Rules.load, attributes: params.expect(cancellation: %i[reference phone lock_version])
     )
   end
 

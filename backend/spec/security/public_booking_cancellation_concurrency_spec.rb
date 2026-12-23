@@ -12,7 +12,8 @@ RSpec.describe "Web取り消しの並行操作", type: :model do
 
     states = concurrently do
       PublicBookings::Cancellation.new(rules: rules, attributes: {
-        reference: reservation.public_booking_reference, phone: "090-1111-2222"
+        reference: reservation.public_booking_reference, phone: "090-1111-2222",
+        lock_version: reservation.lock_version
       }).call[:state]
     end
 

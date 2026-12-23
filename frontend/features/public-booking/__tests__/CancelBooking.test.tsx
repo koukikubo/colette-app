@@ -4,7 +4,12 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { BookingForm } from "../BookingForm";
 
 const REFERENCE = "1234567890ABCDEF";
-const booked = { date: "2026-12-25", time: "18:00", guest_count: 2 };
+const booked = {
+  date: "2026-12-25",
+  time: "18:00",
+  guest_count: 2,
+  lock_version: 4,
+};
 
 let cancelable: boolean;
 let replies: Record<string, () => Response>;
@@ -83,7 +88,13 @@ it("予約の完了画面から取り消し、お客様情報を残して取り�
   ).toHaveFocus();
   expect(sent[1]).toEqual({
     action: "cancel",
-    body: { cancellation: { reference: REFERENCE, phone: "09000000000" } },
+    body: {
+      cancellation: {
+        reference: REFERENCE,
+        phone: "09000000000",
+        lock_version: 4,
+      },
+    },
   });
 
   await user.click(screen.getByRole("button", { name: "予約を取り直す" }));
@@ -115,6 +126,32 @@ it("確認中に締切を過ぎたら、店舗への連絡を案内する", asyn
   expect(
     screen.queryByRole("button", { name: "予約を取り消す" }),
   ).not.toBeInTheDocument();
+});
+
+it("照会後に内容が変わっていたら、最新の内容を見せてから取り消す", async () => {
+  const user = await openCancellation();
+  await screen.findByText(/2名/);
+  replies.cancel = () =>
+    rejection(409, "booking_changed", "変更されています。");
+  replies.lookup = () =>
+    success({
+      ...booked,
+      guest_count: 3,
+      lock_version: 5,
+      state: "cancelable",
+    });
+  await user.click(screen.getByRole("button", { name: "予約を取り消す" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "変更されています",
+  );
+  expect(screen.getByText(/3名/)).toBeInTheDocument();
+
+  replies.cancel = () => success({ ...booked, state: "canceled" });
+  await user.click(screen.getByRole("button", { name: "予約を取り消す" }));
+  await screen.findByRole("heading", { name: "予約を取り消しました" });
+  expect(sent.at(-1)?.body).toMatchObject({
+    cancellation: { lock_version: 5 },
+  });
 });
 
 it("取り消しの応答を失っても、同じ画面からやり直せる", async () => {

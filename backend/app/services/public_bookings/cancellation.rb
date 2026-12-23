@@ -4,6 +4,7 @@ module PublicBookings
     class InvalidInput < StandardError; end
     class NotFound < StandardError; end
     class Refused < StandardError; end
+    class Changed < StandardError; end
 
     # 入力の間違いにすぐ気づいた場合は、店舗の締切後でも来店前なら取り消せる。
     CORRECTION_PERIOD = 30.minutes
@@ -26,6 +27,8 @@ module PublicBookings
         # 応答だけを失った再送には、記録を増やさず取消済みと返す。
         next details(reservation) if state_of(reservation) == "canceled"
         raise Refused unless state_of(reservation) == "cancelable"
+        # 照会後にスタッフが変更した予約を、お客様が見ていない内容のまま取り消さない。
+        raise Changed unless reservation.lock_version == @attributes[:lock_version]
 
         cancel!(reservation)
         details(reservation)
@@ -86,7 +89,8 @@ module PublicBookings
     def details(reservation)
       starts_at = reservation.starts_at.in_time_zone
       { date: starts_at.to_date.iso8601, time: starts_at.strftime("%H:%M"),
-        guest_count: reservation.guest_count, state: state_of(reservation) }
+        guest_count: reservation.guest_count, state: state_of(reservation),
+        lock_version: reservation.lock_version }
     end
   end
 end

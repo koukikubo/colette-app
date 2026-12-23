@@ -32,26 +32,41 @@ export function CancelBooking({
     heading.current?.focus();
   }, [state]);
 
+  const request = async (action: "lookup" | "cancel") => {
+    const response = await fetch(`/api/v1/public_booking/${action}`, {
+      method: "POST",
+      credentials: "omit",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        cancellation: {
+          reference,
+          phone,
+          ...(action === "cancel" && { lock_version: booking?.lock_version }),
+        },
+      }),
+      signal: AbortSignal.timeout(16_000),
+    });
+    return { response, payload: await response.json() };
+  };
+
   const send = async (action: "lookup" | "cancel") => {
     if (pending.current) return;
     pending.current = true;
     setSending(true);
     setError("");
     try {
-      const response = await fetch(`/api/v1/public_booking/${action}`, {
-        method: "POST",
-        credentials: "omit",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cancellation: { reference, phone } }),
-        signal: AbortSignal.timeout(16_000),
-      });
-      const payload = await response.json();
+      const { response, payload } = await request(action);
       if (response.ok) {
         setBooking(payload.data);
       } else if (payload.code === "cancel_refused" && booking) {
         // 確認中に締切を過ぎた場合は、取り消しの操作を残さない。
         setBooking({ ...booking, state: "closed" });
+      } else if (payload.code === "booking_changed") {
+        // 古い内容のまま再送させず、最新の内容を見せてから選び直してもらう。
+        const latest = await request("lookup");
+        setBooking(latest.response.ok ? latest.payload.data : null);
+        setError(payload.message);
       } else {
         setError(response.status >= 500 ? RETRY : (payload.message ?? RETRY));
       }
