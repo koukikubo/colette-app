@@ -27,7 +27,7 @@ module PublicBookings
           # 店舗が取り消した予約を、再送への応答で成立済みと案内しない。
           raise Canceled if previous.canceled_at
 
-          next previous.public_booking_reference
+          next receipt(previous)
         end
         raise Closed unless @rules
         raise SlotUnavailable if guest_count > @rules.max_guests
@@ -51,11 +51,18 @@ module PublicBookings
           public_booking_key_digest: key_digest,
           public_booking_request_digest: request_digest
         })
-        reservation.public_booking_reference
+        receipt(reservation)
       end
     end
 
     private
+
+    # 再送までにスタッフが変更した場合も、送信された内容ではなく現在の予約内容を案内する。
+    def receipt(reservation)
+      starts_at = reservation.starts_at.in_time_zone
+      { reference: reservation.public_booking_reference, date: starts_at.to_date.iso8601,
+        time: starts_at.strftime("%H:%M"), guest_count: reservation.guest_count }
+    end
 
     def validated_input
       date = Rules.parse_date(@attributes[:date])

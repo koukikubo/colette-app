@@ -54,12 +54,16 @@ function submission(
   });
 }
 
-it("予約の許可項目だけ転送し、受付番号以外の応答とCookieを捨てる", async () => {
+it("予約の許可項目だけ転送し、受付番号と日時・人数以外の応答とCookieを捨てる", async () => {
   upstream.mockResolvedValue(
     Response.json(
       {
         status: "success",
-        data: { reference: "1234567890ABCDEF", reservation: booking },
+        data: {
+          reference: "1234567890ABCDEF",
+          ...booking,
+          reservation: booking,
+        },
       },
       { status: 201, headers: { "Set-Cookie": "staff_session=synthetic" } },
     ),
@@ -83,7 +87,12 @@ it("予約の許可項目だけ転送し、受付番号以外の応答とCookie�
   expect(response.headers.get("Cache-Control")).toBe("no-store");
   expect(await response.json()).toEqual({
     status: "success",
-    data: { reference: "1234567890ABCDEF" },
+    data: {
+      reference: "1234567890ABCDEF",
+      date: "2026-12-25",
+      time: "18:00",
+      guest_count: 2,
+    },
   });
 });
 

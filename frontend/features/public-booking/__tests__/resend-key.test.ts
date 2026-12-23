@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 const STORAGE_KEY = "colette:public-booking:resend";
+const slot = { date: "2026-12-25", time: "18:00", guest_count: 2 };
 const body = JSON.stringify({
   booking: {
     date: "2026-12-25",
@@ -22,8 +23,8 @@ beforeEach(() => {
 });
 
 it("再読み込み後も同じ申込み内容には同じ再送キーを使う", async () => {
-  const first = await (await freshPage()).resendKeyFor(body);
-  const afterReload = await (await freshPage()).resendKeyFor(body);
+  const first = await (await freshPage()).resendKeyFor(body, slot);
+  const afterReload = await (await freshPage()).resendKeyFor(body, slot);
 
   expect(afterReload).toBe(first);
   expect(first).toMatch(
@@ -33,19 +34,19 @@ it("再読み込み後も同じ申込み内容には同じ再送キーを使う"
 
 it("内容を変えた申込みと受付確定後の申込みには新しいキーを使う", async () => {
   const page = await freshPage();
-  const first = await page.resendKeyFor(body);
-  const changed = await page.resendKeyFor(body.replace("18:00", "19:30"));
+  const first = await page.resendKeyFor(body, slot);
+  const changed = await page.resendKeyFor(body.replace("18:00", "19:30"), slot);
   expect(changed).not.toBe(first);
 
   page.forgetResendKey();
   expect(window.sessionStorage.getItem(STORAGE_KEY)).toBeNull();
-  expect(await page.resendKeyFor(body.replace("18:00", "19:30"))).not.toBe(
-    changed,
-  );
+  expect(
+    await page.resendKeyFor(body.replace("18:00", "19:30"), slot),
+  ).not.toBe(changed);
 });
 
 it("氏名と電話番号をブラウザの保存領域に残さない", async () => {
-  await (await freshPage()).resendKeyFor(body);
+  await (await freshPage()).resendKeyFor(body, slot);
   const saved = window.sessionStorage.getItem(STORAGE_KEY) ?? "";
 
   expect(saved).not.toContain("予約テスト");
@@ -53,6 +54,7 @@ it("氏名と電話番号をブラウザの保存領域に残さない", async (
   expect(JSON.parse(saved)).toEqual({
     digest: expect.stringMatching(/^[0-9a-f]{64}$/),
     key: expect.any(String),
+    slot,
   });
 });
 
@@ -64,9 +66,19 @@ it("保存領域を使えない環境でも同じ画面内の再送は同じキ�
       throw new Error("quota");
     });
   try {
-    const first = await page.resendKeyFor(body);
-    expect(await page.resendKeyFor(body)).toBe(first);
+    const first = await page.resendKeyFor(body, slot);
+    expect(await page.resendKeyFor(body, slot)).toBe(first);
   } finally {
     setItem.mockRestore();
   }
+});
+
+it("再読み込み後は未確認の日時・人数を返し、結果が分かれば確認を案内しない", async () => {
+  const key = await (await freshPage()).resendKeyFor(body, slot);
+  const page = await freshPage();
+  expect(page.pendingBooking()).toEqual({ key, slot });
+
+  page.settlePendingBooking();
+  expect(page.pendingBooking()).toBeNull();
+  expect(await page.resendKeyFor(body, slot)).toBe(key);
 });

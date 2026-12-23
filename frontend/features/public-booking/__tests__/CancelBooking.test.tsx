@@ -44,7 +44,10 @@ beforeEach(() => {
         });
       const action = url.split("/").pop() ?? "";
       if (action === "public_booking")
-        return success({ reference: REFERENCE }, 201);
+        return success(
+          { reference: REFERENCE, ...JSON.parse(String(init.body)).booking },
+          201,
+        );
       sent.push({ action, body: JSON.parse(String(init.body)) });
       return replies[action]();
     }),

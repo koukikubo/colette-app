@@ -9,6 +9,10 @@ export type BookingAvailability = {
 
 export type BookingReceipt = {
   reference: string;
+  // 店舗が変更した後の再送でも、現在の予約内容が入る。
+  date: string;
+  time: string;
+  guest_count: number;
 };
 
 export type BookingLookup = {

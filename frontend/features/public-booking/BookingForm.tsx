@@ -1,10 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 import { CancelBooking, type CancelTarget } from "./CancelBooking";
 import { bookingSummary } from "./date-label";
 import type { BookingAvailability, BookingReceipt } from "./types";
-import { forgetResendKey, resendKeyFor } from "./resend-key";
+import {
+  forgetResendKey,
+  pendingBooking,
+  resendKeyFor,
+  settlePendingBooking,
+} from "./resend-key";
 import styles from "./booking.module.css";
 
 type Step = "choose" | "contact" | "review" | "done";
@@ -17,6 +28,11 @@ const API = "/api/v1/public_booking";
 const LOAD_ERROR = "空き状況を取得できませんでした。";
 const RETRY_BOOKING =
   "予約の結果を確認できませんでした。同じ内容で再試行してください。";
+const RECOVERY_MISMATCH =
+  "お名前か電話番号が、送信したときの内容と一致しません。確認して入力し直してください。";
+// 保存領域は画面の操作でしか変わらないため、購読せず描画のたびに読む。
+const subscribe = () => () => {};
+const hasPendingBooking = () => pendingBooking() !== null;
 const STEPS = ["日時・人数", "お客様情報", "内容確認"];
 
 export function BookingForm() {
@@ -39,6 +55,13 @@ export function BookingForm() {
   const [saving, setSaving] = useState(false);
   const [receipt, setReceipt] = useState<BookingReceipt | null>(null);
   const [canceling, setCanceling] = useState<CancelTarget | null>(null);
+  // 結果を確認中の申込みの再送キー。入力を直しても、別の申込みとして送らない。
+  const [recoveryKey, setRecoveryKey] = useState("");
+  const unconfirmed = useSyncExternalStore(
+    subscribe,
+    hasPendingBooking,
+    () => false,
+  );
   const pending = useRef(false);
   const panelHeading = useRef<HTMLHeadingElement>(null);
 
@@ -102,7 +125,22 @@ export function BookingForm() {
     setAvailability({ status: "loading" });
   };
 
+  // 空き枠を選び直さずに、送信済みの日時・人数で受付結果を確かめる。
+  const recover = () => {
+    const booking = pendingBooking();
+    if (!booking) return;
+    setSlotNotice("");
+    setDate(booking.slot.date);
+    setTime(booking.slot.time);
+    setPeople(booking.slot.guest_count);
+    setRecoveryKey(booking.key);
+    setStep("contact");
+  };
+
   const returnToChoose = () => {
+    // 受付範囲を取得できていなければ、過ぎた日付で照会せず最初から読み込む。
+    if (!limits) setDate("");
+    setRecoveryKey("");
     changeSlot();
     setStep("choose");
   };
@@ -123,13 +161,18 @@ export function BookingForm() {
       const body = JSON.stringify({
         booking: { date, time, guest_count: people, name, phone },
       });
+      const key = await resendKeyFor(
+        body,
+        { date, time, guest_count: people },
+        recoveryKey,
+      );
       const response = await fetch(API, {
         method: "POST",
         credentials: "omit",
         cache: "no-store",
         headers: {
           "Content-Type": "application/json",
-          "Idempotency-Key": await resendKeyFor(body),
+          "Idempotency-Key": key,
         },
         body,
         signal: AbortSignal.timeout(16_000),
@@ -139,11 +182,14 @@ export function BookingForm() {
         forgetResendKey();
         setReceipt(payload.data);
         setUncertain(false);
+        setRecoveryKey("");
         setStep("done");
         return;
       }
       if (payload.code === "slot_unavailable") {
+        settlePendingBooking();
         setUncertain(false);
+        setRecoveryKey("");
         changeSlot();
         setSlotNotice(payload.message);
         setStep("choose");
@@ -155,9 +201,15 @@ export function BookingForm() {
       ) {
         // 取消済みのキーは残す。捨てると、同じ内容の再送が新しい予約として成立する。
         if (payload.code === "already_booked") forgetResendKey();
+        else settlePendingBooking();
         setUncertain(false);
         setSettled(true);
         setSubmitError(payload.message);
+        return;
+      }
+      if (payload.code === "key_conflict" && recoveryKey) {
+        setUncertain(false);
+        setSubmitError(RECOVERY_MISMATCH);
         return;
       }
       if (payload.code === "key_conflict" || response.status >= 500) {
@@ -186,6 +238,11 @@ export function BookingForm() {
     setStep("choose");
   };
 
+  const changedByStore =
+    receipt !== null &&
+    (receipt.date !== date ||
+      receipt.time !== time ||
+      receipt.guest_count !== people);
   const summary = date ? bookingSummary(date, time, people) : "";
   const activeStep = step === "choose" ? 0 : step === "contact" ? 1 : 2;
 
@@ -234,6 +291,20 @@ export function BookingForm() {
                   <p role="alert" className={styles.notice}>
                     {slotNotice}
                   </p>
+                )}
+                {unconfirmed && (
+                  <div className={styles.stack}>
+                    <p className={styles.notice}>
+                      前回送信した予約の結果を確認できていません。取り直す前に、受付済みかどうかをご確認ください。
+                    </p>
+                    <button
+                      type="button"
+                      className={styles.primary}
+                      onClick={recover}
+                    >
+                      前回の予約の結果を確認する
+                    </button>
+                  </div>
                 )}
                 {limits && (
                   <div className={styles.fields}>
@@ -345,6 +416,11 @@ export function BookingForm() {
                   お客様情報
                 </h2>
                 <p className={styles.selection}>{summary}</p>
+                {recoveryKey && (
+                  <p className={styles.muted}>
+                    送信したときと同じお名前・電話番号を入力してください。
+                  </p>
+                )}
                 <form onSubmit={showReview}>
                   <div className={styles.stack}>
                     <label>
@@ -453,11 +529,22 @@ export function BookingForm() {
                     ? "変更・取り消しには予約番号が必要です。この画面を保存するか、番号をお控えください。"
                     : "お問い合わせの際は予約番号をお伝えください。"}
                 </p>
+                {changedByStore && (
+                  <p role="alert" className={styles.notice}>
+                    送信後に店舗が予約内容を変更しています。下記が現在のご予約です。
+                  </p>
+                )}
                 <dl className={styles.details}>
                   <dt>予約番号</dt>
                   <dd>{receipt.reference}</dd>
                   <dt>来店日時</dt>
-                  <dd>{summary}</dd>
+                  <dd>
+                    {bookingSummary(
+                      receipt.date,
+                      receipt.time,
+                      receipt.guest_count,
+                    )}
+                  </dd>
                   <dt>お名前</dt>
                   <dd>{name}</dd>
                 </dl>

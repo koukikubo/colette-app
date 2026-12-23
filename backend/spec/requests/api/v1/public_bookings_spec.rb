@@ -38,7 +38,7 @@ RSpec.describe "公式HP予約", type: :request do
     expect { book }.to change(Reservation, :count).by(1)
     expect(response).to have_http_status(:created), response.body
     receipt = response.parsed_body.fetch("data")
-    expect(receipt.keys).to eq([ "reference" ])
+    expect(receipt.except("reference")).to eq("date" => start_date.iso8601, "time" => "18:00", "guest_count" => 2)
     expect(receipt.fetch("reference")).to match(/\A[0-9A-F]{16}\z/)
     expect(response.headers["Cache-Control"]).to eq("no-store")
     expect(response.headers["Set-Cookie"]).to be_nil
@@ -69,6 +69,19 @@ RSpec.describe "公式HP予約", type: :request do
     staff_detail = response.parsed_body.dig("data", "reservation")
     expect(staff_detail["public_booking_reference"]).to eq(receipt["reference"])
     expect(staff_detail.keys).not_to include("public_booking_key_digest", "public_booking_request_digest")
+  end
+
+  it "応答を失った後にスタッフが変更した予約は、再送に現在の内容を返す" do
+    book
+    reference = response.parsed_body.dig("data", "reference")
+    reservation = Reservation.find_by!(public_booking_reference: reference)
+    reservation.update!(guest_count: 3, starts_at: reservation.starts_at + 2.hours, ends_at: reservation.ends_at + 2.hours)
+
+    expect { book }.not_to change(Reservation, :count)
+    expect(response).to have_http_status(:created), response.body
+    expect(response.parsed_body["data"]).to eq(
+      "reference" => reference, "date" => start_date.iso8601, "time" => "20:00", "guest_count" => 3
+    )
   end
 
   context "再読込や別タブで再送キーが変わった場合" do

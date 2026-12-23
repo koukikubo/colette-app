@@ -66,11 +66,11 @@ class Api::V1::PublicBookingsController < ActionController::API
   def create
     require_json_body
 
-    reference = PublicBookings::Create.new(
+    receipt = PublicBookings::Create.new(
       rules: PublicBookings::Rules.load, key: request.headers["Idempotency-Key"],
       attributes: params.expect(booking: %i[date time guest_count name phone])
     ).call
-    render json: { status: "success", data: { reference: reference } }, status: :created
+    render json: { status: "success", data: receipt }, status: :created
   end
 
   # 電話番号をURLやログに残さないため、照会もPOSTの本文で受け取る。

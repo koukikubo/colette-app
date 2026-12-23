@@ -76,9 +76,17 @@ export async function POST(request: Request) {
   target.headers.set("Idempotency-Key", key);
   return forward(
     target,
-    ({ reference }) => {
-      if (typeof reference === "string" && /^[0-9A-F]{16}$/.test(reference))
-        return { reference };
+    ({ reference, date, time, guest_count }) => {
+      if (
+        typeof reference === "string" &&
+        /^[0-9A-F]{16}$/.test(reference) &&
+        typeof date === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+        typeof time === "string" &&
+        /^\d{2}:\d{2}$/.test(time) &&
+        Number.isInteger(guest_count)
+      )
+        return { reference, date, time, guest_count };
     },
     body,
   );
