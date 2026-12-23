@@ -15,6 +15,14 @@ RSpec.describe PublicBookings::Rules do
     expect(load_with([]).table_combinations).to eq([])
   end
 
+  it "取り消しの締切は省略でき、不正な値では受付を停止する" do
+    expect(described_class.load(config.to_json).cancel_lead_minutes).to be_nil
+    expect(described_class.load(config.merge(cancel_lead_minutes: 1440).to_json).cancel_lead_minutes).to eq(1440)
+    [ nil, -1, "60" ].each do |value|
+      expect(described_class.load(config.merge(cancel_lead_minutes: value).to_json)).to be_nil
+    end
+  end
+
   it "同じ席を含む複数の組み合わせを受け付ける" do
     combinations = [ { codes: %w[T01 T02], max_guests: 6 }, { codes: %w[T02 T03], max_guests: 5 } ]
     expect(load_with(combinations).table_combinations).to eq(combinations)

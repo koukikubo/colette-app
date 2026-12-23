@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { CancelBooking, type CancelTarget } from "./CancelBooking";
+import { bookingSummary } from "./date-label";
 import type { BookingAvailability, BookingReceipt } from "./types";
 import { forgetResendKey, resendKeyFor } from "./resend-key";
 import styles from "./booking.module.css";
@@ -16,12 +18,6 @@ const LOAD_ERROR = "空き状況を取得できませんでした。";
 const RETRY_BOOKING =
   "予約の結果を確認できませんでした。同じ内容で再試行してください。";
 const STEPS = ["日時・人数", "お客様情報", "内容確認"];
-const DATE_LABEL = new Intl.DateTimeFormat("ja-JP", {
-  timeZone: "Asia/Tokyo",
-  month: "long",
-  day: "numeric",
-  weekday: "short",
-});
 
 export function BookingForm() {
   const [step, setStep] = useState<Step>("choose");
@@ -42,13 +38,14 @@ export function BookingForm() {
   const [settled, setSettled] = useState(false);
   const [saving, setSaving] = useState(false);
   const [receipt, setReceipt] = useState<BookingReceipt | null>(null);
+  const [canceling, setCanceling] = useState<CancelTarget | null>(null);
   const pending = useRef(false);
   const panelHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     if (step === "choose" && !slotNotice) return;
     panelHeading.current?.focus();
-  }, [step, slotNotice, settled]);
+  }, [step, slotNotice, settled, canceling]);
 
   useEffect(() => {
     if (step !== "choose") return;
@@ -176,9 +173,20 @@ export function BookingForm() {
     }
   };
 
-  const summary = date
-    ? `${DATE_LABEL.format(new Date(date + "T12:00:00+09:00"))} ・ ${time || "時間未選択"} ・ ${people}名`
-    : "";
+  // 日付・人数・お客様情報は残し、間違えた項目だけを直して取り直せるようにする。
+  const rebook = () => {
+    setCanceling(null);
+    setReceipt(null);
+    setUncertain(false);
+    changeSlot();
+    setSlotNotice(
+      "予約を取り消しました。日付と人数を確認して、予約を取り直してください。",
+    );
+    setReload((count) => count + 1);
+    setStep("choose");
+  };
+
+  const summary = date ? bookingSummary(date, time, people) : "";
   const activeStep = step === "choose" ? 0 : step === "contact" ? 1 : 2;
 
   return (
@@ -190,9 +198,20 @@ export function BookingForm() {
         </div>
       </header>
       <main className={styles.main}>
-        <h1>お席のご予約</h1>
-        <p className={styles.intro}>ご希望の来店日時をお選びください。</p>
-        {step !== "done" && (
+        <h1>{canceling ? "ご予約の取り消し" : "お席のご予約"}</h1>
+        <p className={styles.intro}>
+          {canceling
+            ? "予約番号と、予約時の電話番号で確認します。"
+            : "ご希望の来店日時をお選びください。"}
+        </p>
+        {canceling && (
+          <CancelBooking
+            initial={canceling}
+            onBack={() => setCanceling(null)}
+            onRebook={rebook}
+          />
+        )}
+        {!canceling && step !== "done" && (
           <ol className={styles.steps} aria-label="予約の進み具合">
             {STEPS.map((label, index) => (
               <li
@@ -204,257 +223,283 @@ export function BookingForm() {
             ))}
           </ol>
         )}
-        <section className={styles.card} aria-labelledby="booking-heading">
-          {step === "choose" && (
-            <>
-              <h2 id="booking-heading" ref={panelHeading} tabIndex={-1}>
-                空いている時間を選ぶ
-              </h2>
-              {slotNotice && (
-                <p role="alert" className={styles.notice}>
-                  {slotNotice}
-                </p>
-              )}
-              {limits && (
-                <div className={styles.fields}>
-                  <label>
-                    来店日
-                    <input
-                      type="date"
-                      min={limits.first_date}
-                      max={limits.last_date}
-                      value={date}
-                      onChange={(event) => {
-                        changeSlot();
-                        setDate(event.currentTarget.value);
-                      }}
-                    />
-                  </label>
-                  <label>
-                    人数
-                    <select
-                      value={people}
-                      onChange={(event) => {
-                        changeSlot();
-                        setPeople(Number(event.currentTarget.value));
-                      }}
-                    >
-                      {Array.from(
-                        { length: limits.max_guests },
-                        (_, index) => index + 1,
-                      ).map((count) => (
-                        <option key={count} value={count}>
-                          {count}名
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-              )}
-              {availability.status === "loading" && (
-                <p role="status" className={styles.muted}>
-                  空き状況を確認しています…
-                </p>
-              )}
-              {availability.status === "error" && (
-                <div className={styles.stack}>
-                  <p role="alert">{availability.message}</p>
-                  {!availability.closed && (
-                    <button
-                      type="button"
-                      className={styles.primary}
-                      onClick={() => {
-                        setAvailability({ status: "loading" });
-                        setReload(reload + 1);
-                      }}
-                    >
-                      再取得する
-                    </button>
-                  )}
-                </div>
-              )}
-              {availability.status === "ready" && (
-                <>
-                  {availability.data.times.length ? (
-                    <>
-                      <p className={styles.muted}>ご来店時刻</p>
-                      <div
-                        role="group"
-                        className={styles.slots}
-                        aria-label="ご来店時刻"
+        {!canceling && (
+          <section className={styles.card} aria-labelledby="booking-heading">
+            {step === "choose" && (
+              <>
+                <h2 id="booking-heading" ref={panelHeading} tabIndex={-1}>
+                  空いている時間を選ぶ
+                </h2>
+                {slotNotice && (
+                  <p role="alert" className={styles.notice}>
+                    {slotNotice}
+                  </p>
+                )}
+                {limits && (
+                  <div className={styles.fields}>
+                    <label>
+                      来店日
+                      <input
+                        type="date"
+                        min={limits.first_date}
+                        max={limits.last_date}
+                        value={date}
+                        onChange={(event) => {
+                          changeSlot();
+                          setDate(event.currentTarget.value);
+                        }}
+                      />
+                    </label>
+                    <label>
+                      人数
+                      <select
+                        value={people}
+                        onChange={(event) => {
+                          changeSlot();
+                          setPeople(Number(event.currentTarget.value));
+                        }}
                       >
-                        {availability.data.times.map((slot) => (
-                          <button
-                            key={slot}
-                            type="button"
-                            className={styles.slot}
-                            aria-pressed={slot === time}
-                            onClick={() => {
-                              setTime(slot);
-                              setSlotNotice("");
-                            }}
-                          >
-                            {slot}
-                          </button>
+                        {Array.from(
+                          { length: limits.max_guests },
+                          (_, index) => index + 1,
+                        ).map((count) => (
+                          <option key={count} value={count}>
+                            {count}名
+                          </option>
                         ))}
-                      </div>
-                      <p aria-live="polite" className={styles.selection}>
-                        {summary}
-                      </p>
+                      </select>
+                    </label>
+                  </div>
+                )}
+                {availability.status === "loading" && (
+                  <p role="status" className={styles.muted}>
+                    空き状況を確認しています…
+                  </p>
+                )}
+                {availability.status === "error" && (
+                  <div className={styles.stack}>
+                    <p role="alert">{availability.message}</p>
+                    {!availability.closed && (
                       <button
                         type="button"
                         className={styles.primary}
-                        disabled={!time}
-                        onClick={() => setStep("contact")}
+                        onClick={() => {
+                          setAvailability({ status: "loading" });
+                          setReload((count) => count + 1);
+                        }}
                       >
-                        お客様情報へ進む
+                        再取得する
                       </button>
-                    </>
-                  ) : (
-                    <p role="status">
-                      選べる時間がありません。別の日をお選びください。
-                    </p>
-                  )}
-                </>
-              )}
-            </>
-          )}
-          {step === "contact" && (
-            <>
-              <h2 id="booking-heading" ref={panelHeading} tabIndex={-1}>
-                お客様情報
-              </h2>
-              <p className={styles.selection}>{summary}</p>
-              <form onSubmit={showReview}>
-                <div className={styles.stack}>
-                  <label>
-                    お名前
-                    <input
-                      autoComplete="name"
-                      required
-                      maxLength={50}
-                      value={name}
-                      onChange={(event) => setName(event.currentTarget.value)}
-                    />
-                  </label>
-                  <label>
-                    電話番号
-                    <input
-                      type="tel"
-                      autoComplete="tel"
-                      required
-                      maxLength={20}
-                      value={phone}
-                      onChange={(event) => setPhone(event.currentTarget.value)}
-                    />
-                  </label>
-                </div>
-                <button type="submit" className={styles.primary}>
-                  予約内容を確認する
-                </button>
-              </form>
-              <button
-                type="button"
-                className={styles.back}
-                onClick={returnToChoose}
-              >
-                日時・人数を変更
-              </button>
-            </>
-          )}
-          {step === "review" && (
-            <>
-              <h2 id="booking-heading" ref={panelHeading} tabIndex={-1}>
-                {settled
-                  ? "ご予約の状況をご確認ください"
-                  : "この内容で予約しますか？"}
-              </h2>
-              <dl className={styles.details}>
-                <dt>来店日時</dt>
-                <dd>{summary}</dd>
-                <dt>お名前</dt>
-                <dd>{name}</dd>
-                <dt>電話番号</dt>
-                <dd>{phone}</dd>
-              </dl>
-              {submitError && (
-                <p role="alert" className={styles.notice}>
-                  {submitError}
-                </p>
-              )}
-              {settled ? (
+                    )}
+                  </div>
+                )}
+                {availability.status === "ready" && (
+                  <>
+                    {availability.data.times.length ? (
+                      <>
+                        <p className={styles.muted}>ご来店時刻</p>
+                        <div
+                          role="group"
+                          className={styles.slots}
+                          aria-label="ご来店時刻"
+                        >
+                          {availability.data.times.map((slot) => (
+                            <button
+                              key={slot}
+                              type="button"
+                              className={styles.slot}
+                              aria-pressed={slot === time}
+                              onClick={() => {
+                                setTime(slot);
+                                setSlotNotice("");
+                              }}
+                            >
+                              {slot}
+                            </button>
+                          ))}
+                        </div>
+                        <p aria-live="polite" className={styles.selection}>
+                          {summary}
+                        </p>
+                        <button
+                          type="button"
+                          className={styles.primary}
+                          disabled={!time}
+                          onClick={() => setStep("contact")}
+                        >
+                          お客様情報へ進む
+                        </button>
+                      </>
+                    ) : (
+                      <p role="status">
+                        選べる時間がありません。別の日をお選びください。
+                      </p>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+            {step === "contact" && (
+              <>
+                <h2 id="booking-heading" ref={panelHeading} tabIndex={-1}>
+                  お客様情報
+                </h2>
+                <p className={styles.selection}>{summary}</p>
+                <form onSubmit={showReview}>
+                  <div className={styles.stack}>
+                    <label>
+                      お名前
+                      <input
+                        autoComplete="name"
+                        required
+                        maxLength={50}
+                        value={name}
+                        onChange={(event) => setName(event.currentTarget.value)}
+                      />
+                    </label>
+                    <label>
+                      電話番号
+                      <input
+                        type="tel"
+                        autoComplete="tel"
+                        required
+                        maxLength={20}
+                        value={phone}
+                        onChange={(event) =>
+                          setPhone(event.currentTarget.value)
+                        }
+                      />
+                    </label>
+                  </div>
+                  <button type="submit" className={styles.primary}>
+                    予約内容を確認する
+                  </button>
+                </form>
                 <button
-                  key="change"
                   type="button"
-                  className={styles.primary}
+                  className={styles.back}
                   onClick={returnToChoose}
                 >
                   日時・人数を変更
                 </button>
-              ) : (
+              </>
+            )}
+            {step === "review" && (
+              <>
+                <h2 id="booking-heading" ref={panelHeading} tabIndex={-1}>
+                  {settled
+                    ? "ご予約の状況をご確認ください"
+                    : "この内容で予約しますか？"}
+                </h2>
+                <dl className={styles.details}>
+                  <dt>来店日時</dt>
+                  <dd>{summary}</dd>
+                  <dt>お名前</dt>
+                  <dd>{name}</dd>
+                  <dt>電話番号</dt>
+                  <dd>{phone}</dd>
+                </dl>
+                {submitError && (
+                  <p role="alert" className={styles.notice}>
+                    {submitError}
+                  </p>
+                )}
+                {settled ? (
+                  <button
+                    key="change"
+                    type="button"
+                    className={styles.primary}
+                    onClick={returnToChoose}
+                  >
+                    日時・人数を変更
+                  </button>
+                ) : (
+                  <button
+                    key="submit"
+                    type="button"
+                    className={styles.primary}
+                    disabled={saving}
+                    onClick={() => void submit()}
+                  >
+                    {saving
+                      ? "送信中…"
+                      : uncertain
+                        ? "同じ内容で再試行する"
+                        : "この内容で予約する"}
+                  </button>
+                )}
+                {!uncertain && (
+                  <button
+                    type="button"
+                    className={styles.back}
+                    disabled={saving}
+                    onClick={() => setStep("contact")}
+                  >
+                    お客様情報を修正
+                  </button>
+                )}
+              </>
+            )}
+            {step === "done" && receipt && (
+              <>
+                <div className={styles.done} aria-hidden="true">
+                  ✓
+                </div>
+                <h2 id="booking-heading" ref={panelHeading} tabIndex={-1}>
+                  予約が確定しました
+                </h2>
+                <p className={styles.muted}>
+                  {limits?.cancelable
+                    ? "変更・取り消しには予約番号が必要です。この画面を保存するか、番号をお控えください。"
+                    : "お問い合わせの際は予約番号をお伝えください。"}
+                </p>
+                <dl className={styles.details}>
+                  <dt>予約番号</dt>
+                  <dd>{receipt.reference}</dd>
+                  <dt>来店日時</dt>
+                  <dd>{summary}</dd>
+                  <dt>お名前</dt>
+                  <dd>{name}</dd>
+                </dl>
                 <button
-                  key="submit"
                   type="button"
                   className={styles.primary}
-                  disabled={saving}
-                  onClick={() => void submit()}
+                  onClick={() => {
+                    setReceipt(null);
+                    setName("");
+                    setPhone("");
+                    setUncertain(false);
+                    changeSlot();
+                    setStep("choose");
+                  }}
                 >
-                  {saving
-                    ? "送信中…"
-                    : uncertain
-                      ? "同じ内容で再試行する"
-                      : "この内容で予約する"}
+                  最初の画面へ
                 </button>
-              )}
-              {!uncertain && (
-                <button
-                  type="button"
-                  className={styles.back}
-                  disabled={saving}
-                  onClick={() => setStep("contact")}
-                >
-                  お客様情報を修正
-                </button>
-              )}
-            </>
-          )}
-          {step === "done" && receipt && (
-            <>
-              <div className={styles.done} aria-hidden="true">
-                ✓
-              </div>
-              <h2 id="booking-heading" ref={panelHeading} tabIndex={-1}>
-                予約が確定しました
-              </h2>
-              <p className={styles.muted}>
-                お問い合わせの際は予約番号をお伝えください。
-              </p>
-              <dl className={styles.details}>
-                <dt>予約番号</dt>
-                <dd>{receipt.reference}</dd>
-                <dt>来店日時</dt>
-                <dd>{summary}</dd>
-                <dt>お名前</dt>
-                <dd>{name}</dd>
-              </dl>
-              <button
-                type="button"
-                className={styles.primary}
-                onClick={() => {
-                  setReceipt(null);
-                  setName("");
-                  setPhone("");
-                  setUncertain(false);
-                  changeSlot();
-                  setStep("choose");
-                }}
-              >
-                最初の画面へ
-              </button>
-            </>
-          )}
-        </section>
-        {step === "contact" && (
+                {limits?.cancelable && (
+                  <button
+                    type="button"
+                    className={styles.back}
+                    onClick={() =>
+                      setCanceling({ reference: receipt.reference, phone })
+                    }
+                  >
+                    内容を間違えた場合は、取り消して取り直す
+                  </button>
+                )}
+              </>
+            )}
+          </section>
+        )}
+        {!canceling && step === "choose" && limits?.cancelable && (
+          <button
+            type="button"
+            className={styles.back}
+            onClick={() => setCanceling({ reference: "", phone: "" })}
+          >
+            予約済みの方：予約を取り消す
+          </button>
+        )}
+        {!canceling && step === "contact" && (
           <p className={styles.smallPrint}>
             お名前と電話番号は、予約の受付とご連絡に使用します。
           </p>

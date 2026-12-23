@@ -89,7 +89,7 @@ RAILS_ENV=production bundle exec rails runner 'DailyRfUpdateJob.perform_later("2
 
 ## 公式HP向けのWeb予約
 
-- 公式HPは公開用のHTTPSホストの `/book` へリンクする。スタッフ用の入口とホストを分ける。公開プロキシでは `/book`、`/api/v1/public_booking`、`/_next/static/`、`/favicon.ico` のみを許可し、スタッフ画面・スタッフAPIは既存のアクセス制限を通す。Nextにも公開ホストの経路制限がある。
+- 公式HPは公開用のHTTPSホストの `/book` へリンクする。スタッフ用の入口とホストを分ける。公開プロキシでは `/book`、`/api/v1/public_booking`、`/api/v1/public_booking/lookup`、`/api/v1/public_booking/cancel`、`/_next/static/`、`/favicon.ico` のみを許可し、スタッフ画面・スタッフAPIは既存のアクセス制限を通す。Nextにも公開ホストの経路制限がある。
 - 公開プロキシは元の公開ホストの `Host` を保持し、外部からの `X-Colette-Client-IP` は削除して確実に判定した接続元の単一IPで上書きする。入口でリクエスト回数・サイズを制限する。Next/Railsのポートを直接インターネットに出さない。
 - `PUBLIC_BOOKING_ORIGIN` は公開HTTPSオリジンのみ（末尾スラッシュなし）を使う。`PUBLIC_BOOKING_PROXY_SECRET` は32文字以上のランダムな同じ値をNextとRailsに秘密管理から渡す。公開予約POSTのOriginを照合し、NextからRailsにはスタッフのCookieとCSRFヘッダーを転送しない。
 - `PUBLIC_BOOKING_RULES` はRailsの受付条件。未設定・不正値は受付停止となる。次は設定の形式を示す例で、実際の受付時間・人数や席構成は店舗が確定する。曜日は日曜0〜土曜6、時刻は24時間表記、日付は店舗の日本時間。
@@ -106,9 +106,11 @@ RAILS_ENV=production bundle exec rails runner 'DailyRfUpdateJob.perform_later("2
     "table_combinations": [
       { "codes": ["T01", "T02"], "max_guests": 6 },
       { "codes": ["T02", "T03"], "max_guests": 6 }
-    ]
+    ],
+    "cancel_lead_minutes": 1440
   }
   ```
+- `cancel_lead_minutes` は、お客様がWebで取り消せる締切を来店の何分前までかで指定する（例は24時間前、0なら来店直前まで）。省略するとWeb取り消しの入口を出さず、受付もしない。締切後でも、予約から30分以内かつ来店前なら取り消せる。Web取り消しを店舗へ知らせる通知はないため、当日も予約一覧を確認する。`PUBLIC_BOOKING_RULES` を外して緊急停止した間は、Web取り消しも止まる。
 - `table_combinations` は、隣り合い実際に寄せて使える席だけを登録する（省略・空配列なら組み合わせない）。席コードは `table_codes` にも含め、席種は揃える。組み合わせの `max_guests` は寄せた状態で座れる人数とし、席定員の合計を超える分は受け付けない。全体の `max_guests` はWebで選べる人数の上限なので、組み合わせで受ける最大人数以上にする。席種が異なる組み合わせと、停止中の席を含む組み合わせは空き枠に出ない。
 - DBマイグレーションを適用し、「予約確定」と「公式HP」の基本コードを有効にする。公開受付で使う実席を明示する。緊急停止は `PUBLIC_BOOKING_RULES` を外して反映する。すでに成立した予約は台帳に残る。
 - 専用ホストではHTTPをHTTPSへリダイレクトし、HSTSを設定する。TLS終端後のNext/Rails間は同一の隔離済みコンテナネットワークに置く。ホストをまたぐ場合は保護された通信経路を用いる。HTTPS、送信本文・プロキシログの個人情報フィルター、DB・バックアップの保存時暗号化、復旧手順を、合成データで確認してから公開する。

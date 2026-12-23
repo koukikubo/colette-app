@@ -33,6 +33,12 @@ route(
   data("public-booking/types", "BookingReceipt"),
 );
 route(
+  "POST",
+  "public_booking/(?:lookup|cancel)",
+  "public_booking",
+  data("public-booking/types", "BookingLookup"),
+);
+route(
   "GET",
   "dashboard_analytics",
   "dashboard",

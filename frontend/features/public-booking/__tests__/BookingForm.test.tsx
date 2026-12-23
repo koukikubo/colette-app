@@ -10,6 +10,7 @@ const availability = {
     last_date: "2027-01-24",
     max_guests: 6,
     times: ["18:00", "19:30"],
+    cancelable: true,
   },
 };
 

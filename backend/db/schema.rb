@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_18_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "btree_gist"
   enable_extension "pg_catalog.plpgsql"
@@ -146,7 +146,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_010000) do
 
   create_table "reservation_result_changes", force: :cascade do |t|
     t.bigint "reservation_id", null: false
-    t.bigint "staff_id", null: false
+    t.bigint "staff_id"
     t.string "operation", null: false
     t.string "key_digest", null: false
     t.string "request_digest", null: false
@@ -157,6 +157,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_010000) do
     t.index ["reservation_id"], name: "index_reservation_result_changes_on_reservation_id"
     t.index ["staff_id", "key_digest"], name: "index_reservation_result_changes_on_staff_id_and_key_digest", unique: true
     t.index ["staff_id"], name: "index_reservation_result_changes_on_staff_id"
+    t.check_constraint "(staff_id IS NULL) = (operation::text = 'web_cancel'::text)", name: "reservation_result_changes_actor"
   end
 
   create_table "reservation_tables", force: :cascade do |t|

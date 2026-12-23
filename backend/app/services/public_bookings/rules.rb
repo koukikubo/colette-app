@@ -1,7 +1,7 @@
 module PublicBookings
   class Rules
     KEYS = %w[weekdays start_times duration_minutes max_guests lead_minutes advance_days closed_dates table_codes].freeze
-    OPTIONAL_KEYS = %w[table_combinations].freeze
+    OPTIONAL_KEYS = %w[table_combinations cancel_lead_minutes].freeze
     COMBINATION_KEYS = %w[codes max_guests].freeze
 
     def self.load(raw = ENV["PUBLIC_BOOKING_RULES"])
@@ -34,12 +34,15 @@ module PublicBookings
         integer_in?("lead_minutes", 0..10_080) &&
         integer_in?("advance_days", 1..365) &&
         @config["start_times"].all? { |value| minutes(value) + duration_minutes <= 1440 } &&
-        valid_combinations?
+        valid_combinations? &&
+        (!@config.key?("cancel_lead_minutes") || integer_in?("cancel_lead_minutes", 0..43_200))
     end
 
     def max_guests = @config.fetch("max_guests")
     def duration_minutes = @config.fetch("duration_minutes")
     def table_codes = @config.fetch("table_codes")
+    # 来店の何分前までWebで取り消せるか。未設定ならWeb取消を受け付けない。
+    def cancel_lead_minutes = @config["cancel_lead_minutes"]
 
     # 店舗が実際に寄せて使える席の組み合わせ。寄せた後の定員は席定員の合計と異なるため個別に持つ。
     def table_combinations

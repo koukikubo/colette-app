@@ -79,7 +79,7 @@ class Api::V1::ReservationsController < Api::V1::BaseController
     records = paginate(@reservation.reservation_result_changes.includes(staff: :staff_master).order(id: :desc), **pagination)
     render_success(data: { changes: records[:records].map { |event|
       { id: event.id, operation: event.operation, reason: event.reason, created_at: event.created_at,
-        staff_name: event.staff.staff_master.name, before_state: event.before_state, after_state: event.after_state }
+        staff_name: event.actor_name, before_state: event.before_state, after_state: event.after_state }
     }, pagination: records[:metadata] })
   end
 

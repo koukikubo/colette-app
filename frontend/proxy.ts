@@ -17,6 +17,8 @@ export function proxy(request: NextRequest) {
   if (
     path === "/book" ||
     path === "/api/v1/public_booking" ||
+    path === "/api/v1/public_booking/lookup" ||
+    path === "/api/v1/public_booking/cancel" ||
     path.startsWith("/_next/static/") ||
     path === "/favicon.ico"
   ) {

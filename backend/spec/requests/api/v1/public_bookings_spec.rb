@@ -33,7 +33,7 @@ RSpec.describe "公式HP予約", type: :request do
     expect(response).to have_http_status(:ok), response.body
     expect(response.parsed_body.fetch("data")).to eq(
       "first_date" => Time.zone.today.iso8601, "last_date" => (Time.zone.today + 30).iso8601,
-      "max_guests" => 4, "times" => %w[18:00 20:00]
+      "max_guests" => 4, "times" => %w[18:00 20:00], "cancelable" => false
     )
     expect { book }.to change(Reservation, :count).by(1)
     expect(response).to have_http_status(:created), response.body
@@ -175,6 +175,128 @@ RSpec.describe "公式HP予約", type: :request do
         expect(times_for(4)).to eq(%w[18:00 20:00])
         expect(times_for(5)).to eq([])
       end
+    end
+  end
+
+  describe "お客様によるWeb取り消し" do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:cancel_lead_minutes) { 60 }
+    let(:cancel_rules) { JSON.parse(rules).merge("cancel_lead_minutes" => cancel_lead_minutes).to_json }
+    let(:reservation) { Reservation.find_by!(public_booking_reference: @reference) }
+
+    before do
+      allow(ENV).to receive(:[]).with("PUBLIC_BOOKING_RULES").and_return(cancel_rules)
+      book
+      expect(response).to have_http_status(:created), response.body
+      @reference = response.parsed_body.dig("data", "reference")
+    end
+
+    def send_cancellation(action, reference: @reference, phone: "09000000000")
+      post "#{route}/#{action}", params: { cancellation: { reference: reference, phone: phone } }, headers: proxy_headers, as: :json
+    end
+
+    def times_for(guest_count)
+      get route, params: { date: start_date.iso8601, guest_count: guest_count.to_s }, headers: proxy_headers
+      response.parsed_body.dig("data", "times")
+    end
+
+    it "照会して取り消すと席が空き、同じ内容で取り直せる" do
+      details = { "date" => start_date.iso8601, "time" => "18:00", "guest_count" => 2 }
+      expect(times_for(2)).to eq([ "20:00" ])
+      expect { send_cancellation("lookup", reference: @reference.downcase, phone: "090-0000-0000") }
+        .not_to change { reservation.reload.canceled_at }
+      expect(response).to have_http_status(:ok), response.body
+      expect(response.parsed_body["data"]).to eq(details.merge("state" => "cancelable"))
+
+      send_cancellation("cancel")
+      expect(response).to have_http_status(:ok), response.body
+      expect(response.parsed_body["data"]).to eq(details.merge("state" => "canceled"))
+      expect(response.headers["Cache-Control"]).to eq("no-store")
+      expect(reservation.reload).to have_attributes(visit_result: "canceled", cancellation_kind: "regular")
+      expect(times_for(2)).to eq(%w[18:00 20:00])
+
+      expect do
+        post route, params: { booking: booking }, headers: headers.merge("Idempotency-Key" => SecureRandom.uuid), as: :json
+      end.to change(Reservation, :count).by(1)
+      expect(response).to have_http_status(:created), response.body
+    end
+
+    it "再送しても履歴を増やさず、スタッフにはお客様の操作として示す" do
+      2.times do
+        send_cancellation("cancel")
+        expect(response.parsed_body.dig("data", "state")).to eq("canceled")
+      end
+      login!
+      get "/api/v1/reservations/#{reservation.id}/result_changes"
+      expect(response).to have_http_status(:ok), response.body
+      changes = response.parsed_body.dig("data", "changes")
+      expect(changes.size).to eq(1)
+      expect(changes.first).to include("operation" => "web_cancel", "staff_name" => "お客様（Web）")
+      expect(changes.first.dig("before_state", "canceled_at")).to be_nil
+      expect(changes.first.dig("after_state", "canceled_at")).to be_present
+    end
+
+    it "予約番号と電話番号のどちらが違っても同じ応答で断る" do
+      responses = [ { phone: "09099999999" }, { reference: "0" * 16 }, { reference: "invalid" } ].map do |wrong|
+        send_cancellation("cancel", **wrong)
+        [ response.status, response.parsed_body ]
+      end
+      expect(responses.uniq.size).to eq(1)
+      expect(responses.first.first).to eq(404)
+      expect(reservation.canceled_at).to be_nil
+    end
+
+    it "スタッフが登録した予約はWebから照会できない" do
+      other = create(:reservation, requested_restaurant_master_type: type, reservation_phone_number: "09000000000",
+        reservation_status: StandardListMaster.find_by!(code: "confirmed"),
+        starts_at: start_date.beginning_of_day + 20.hours, ends_at: start_date.beginning_of_day + 21.hours)
+      send_cancellation("lookup", reference: other.id.to_s.rjust(16, "0"))
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "予約直後を除き、締切を過ぎた予約は取り消せない" do
+      travel_to(reservation.starts_at - 60.minutes) do
+        send_cancellation("lookup")
+        expect(response.parsed_body.dig("data", "state")).to eq("cancelable")
+      end
+      travel_to(reservation.starts_at - 59.minutes) do
+        send_cancellation("lookup")
+        expect(response.parsed_body.dig("data", "state")).to eq("closed")
+        send_cancellation("cancel")
+        expect(response).to have_http_status(:conflict)
+        expect(response.parsed_body["code"]).to eq("cancel_refused")
+
+        reservation.update_columns(created_at: 30.minutes.ago)
+        send_cancellation("cancel")
+        expect(response.parsed_body.dig("data", "state")).to eq("canceled")
+      end
+    end
+
+    it "来店時刻を過ぎた予約と退店済みの予約は取り消せない" do
+      travel_to(reservation.starts_at) do
+        reservation.update_columns(created_at: 5.minutes.ago)
+        send_cancellation("cancel")
+        expect(response.parsed_body["code"]).to eq("cancel_refused")
+      end
+      reservation.update_columns(completed_at: Time.current)
+      send_cancellation("cancel")
+      expect(response.parsed_body["code"]).to eq("cancel_refused")
+      expect(reservation.reload.canceled_at).to be_nil
+    end
+
+    it "締切が未設定ならWeb取り消しを受け付けない" do
+      allow(ENV).to receive(:[]).with("PUBLIC_BOOKING_RULES").and_return(rules)
+      send_cancellation("cancel")
+      expect(response.parsed_body["code"]).to eq("cancel_refused")
+      expect(reservation.canceled_at).to be_nil
+    end
+
+    it "照会の回数を制限し、プロキシ認証なしでは存在を示さない" do
+      post "#{route}/cancel", params: { cancellation: { reference: @reference, phone: "09000000000" } }, as: :json
+      expect(response.parsed_body["code"]).to eq("unavailable")
+      6.times { send_cancellation("lookup", phone: "09099999999") }
+      expect(response).to have_http_status(:too_many_requests)
     end
   end
 

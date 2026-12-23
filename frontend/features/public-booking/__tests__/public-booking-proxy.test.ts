@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/v1/public_booking/route";
+import { POST as cancel } from "@/app/api/v1/public_booking/cancel/route";
+import { POST as lookup } from "@/app/api/v1/public_booking/lookup/route";
 import { proxy } from "@/proxy";
 
 const origin = "https://reserve.example.test";
@@ -110,6 +112,58 @@ it.each(["already_booked", "booking_canceled"])(
     expect(payload.code).toBe(code);
     expect(payload.message).toContain("店舗にお問い合わせください");
     expect(payload.message).not.toContain(booking.name);
+  },
+);
+
+it.each([
+  ["lookup", lookup],
+  ["cancel", cancel],
+])(
+  "%s は番号と電話番号だけを渡し、予約の必要項目だけを返す",
+  async (action, post) => {
+    const booked = {
+      date: "2026-12-25",
+      time: "18:00",
+      guest_count: 2,
+      state: "cancelable",
+    };
+    const cancellation = {
+      reference: "1234567890ABCDEF",
+      phone: "09000000000",
+    };
+    upstream.mockResolvedValue(
+      Response.json({
+        status: "success",
+        data: { ...booked, reservation_name: booking.name },
+      }),
+    );
+    const send = (requestOrigin: string) =>
+      post(
+        submission(
+          `${endpoint}/${action}`,
+          requestOrigin,
+          JSON.stringify({ cancellation: { ...cancellation, id: 1 } }),
+        ),
+      );
+
+    expect((await send("https://other.example.test")).status).toBe(403);
+    expect(upstream).not.toHaveBeenCalled();
+
+    const response = await send(origin);
+    const [url, request] = upstream.mock.calls[0];
+    expect(url.toString()).toBe(
+      `http://rails.test:3000/api/v1/public_booking/${action}`,
+    );
+    expect(JSON.parse(request.body)).toEqual({ cancellation });
+    expect(request.headers.get("Cookie")).toBeNull();
+    expect(await response.json()).toEqual({ status: "success", data: booked });
+    expect(
+      proxy(
+        new NextRequest(`${endpoint}/${action}`, {
+          headers: { Host: "reserve.example.test" },
+        }),
+      ).status,
+    ).toBe(200);
   },
 );
 

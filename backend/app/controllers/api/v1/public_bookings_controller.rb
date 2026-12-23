@@ -30,6 +30,14 @@ class Api::V1::PublicBookingsController < ActionController::API
     error(:service_unavailable, "booking_closed", "現在Web予約を受け付けていません。")
   end
 
+  rescue_from PublicBookings::Cancellation::InvalidInput, PublicBookings::Cancellation::NotFound do
+    error(:not_found, "booking_not_found", "ご予約が見つかりません。予約番号と電話番号を確認してください。")
+  end
+
+  rescue_from PublicBookings::Cancellation::Refused do
+    error(:conflict, "cancel_refused", "このご予約はWebでは取り消せません。店舗にお問い合わせください。")
+  end
+
   rescue_from ActiveRecord::RecordInvalid, ActiveRecord::RecordNotFound do
     error(:conflict, "slot_unavailable", "この時間は受付できなくなりました。空き枠を選び直してください。")
   end
@@ -37,7 +45,8 @@ class Api::V1::PublicBookingsController < ActionController::API
   def show
     rules = PublicBookings::Rules.load || raise(PublicBookings::Create::Closed)
     range = rules.date_range
-    data = { first_date: range.begin.iso8601, last_date: range.end.iso8601, max_guests: rules.max_guests, times: [] }
+    data = { first_date: range.begin.iso8601, last_date: range.end.iso8601, max_guests: rules.max_guests, times: [],
+      cancelable: !rules.cancel_lead_minutes.nil? }
     if params.key?(:date) || params.key?(:guest_count)
       date = PublicBookings::Rules.parse_date(params[:date])
       count = params[:guest_count]
@@ -51,9 +60,7 @@ class Api::V1::PublicBookingsController < ActionController::API
   end
 
   def create
-    unless request.media_type == "application/json" && request.query_parameters.empty?
-      raise PublicBookings::Create::InvalidInput
-    end
+    require_json_body
 
     reference = PublicBookings::Create.new(
       rules: PublicBookings::Rules.load, key: request.headers["Idempotency-Key"],
@@ -62,7 +69,29 @@ class Api::V1::PublicBookingsController < ActionController::API
     render json: { status: "success", data: { reference: reference } }, status: :created
   end
 
+  # 電話番号をURLやログに残さないため、照会もPOSTの本文で受け取る。
+  def lookup
+    render json: { status: "success", data: cancellation.lookup }
+  end
+
+  def cancel
+    render json: { status: "success", data: cancellation.call }
+  end
+
   private
+
+  def require_json_body
+    return if request.media_type == "application/json" && request.query_parameters.empty?
+
+    raise PublicBookings::Create::InvalidInput
+  end
+
+  def cancellation
+    require_json_body
+    PublicBookings::Cancellation.new(
+      rules: PublicBookings::Rules.load, attributes: params.expect(cancellation: %i[reference phone])
+    )
+  end
 
   def require_booking_proxy
     secret = ENV["PUBLIC_BOOKING_PROXY_SECRET"].to_s
@@ -76,7 +105,7 @@ class Api::V1::PublicBookingsController < ActionController::API
     # アドレスは入口が上書きし、認証済みのNextプロキシだけが渡す。
     address = request.headers["X-Booking-Client-IP"].to_s
     IPAddr.new(address)
-    write = action_name == "create"
+    write = action_name != "show"
     if LoginThrottle.allowed?("public_booking:#{action_name}:#{address}", limit: write ? 5 : 60) &&
         LoginThrottle.allowed?("public_booking:#{action_name}:global", limit: write ? 60 : 300)
       return
