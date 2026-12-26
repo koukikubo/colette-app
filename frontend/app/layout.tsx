@@ -2,9 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import "@/styles/appearance.css";
-import { AppearanceProvider } from "@/features/appearance/AppearanceProvider";
-import { HelpCenter } from "@/features/help/components/HelpCenter";
-import { AuthProvider } from "@/features/staff-auth/providers/AuthProvider";
+import { AppProviders } from "./AppProviders";
 
 const geistSans = localFont({
   src: "./fonts/Geist.ttf",
@@ -38,12 +36,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <AppearanceProvider>
-          <AuthProvider>
-            {children}
-            <HelpCenter />
-          </AuthProvider>
-        </AppearanceProvider>
+        <AppProviders>{children}</AppProviders>
       </body>
     </html>
   );

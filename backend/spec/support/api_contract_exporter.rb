@@ -24,12 +24,15 @@ if ENV["API_CONTRACT_EXPORT"].present?
     request = session.request
     response = session.response
     next if response.nil? || request.nil?
-    next unless request.path.match?(%r{\A/api/v1/(?:customers|reservation(?:s|_calendar)|restaurant_master|staff|standard_masters|rf_|dashboard|notices)})
+    next unless request.path.match?(%r{\A/api/v1/(?:customers|reservation(?:s|_calendar)|restaurant_master|staff|standard_masters|rf_|dashboard|notices|public_booking)})
     next unless response.media_type == "application/json" && response.body.present?
 
     body = JSON.parse(response.body)
     # 閲覧トークンは署名付きの本人向け値。型は文字列のまま、成果物には持ち出さない。
     body.dig("data", "notice")&.then { |notice| notice["read_token"] = "contract-read-token" if notice["read_token"].is_a?(String) }
+    if request.path == "/api/v1/public_booking" && body.dig("data", "reference").is_a?(String)
+      body["data"]["reference"] = "contract-booking-reference"
+    end
     path = request.path.gsub(%r{/\d+(?=/|$)}, "/:id")
     shape = [ request.method, path, response.status, ApiContractSignature.call(body) ]
     key = Digest::SHA256.hexdigest(JSON.generate(shape))

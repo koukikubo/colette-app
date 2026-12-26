@@ -1,0 +1,239 @@
+.page {
+  color-scheme: light;
+  --ink: #12110f;
+  --ivory: #f1ede4;
+  --vermilion: #8c3429;
+  --gold: #b79b6a;
+  --gold-deep: #7d6643;
+  --muted: color-mix(in srgb, var(--ink) 68%, var(--ivory));
+  --line: color-mix(in srgb, var(--ink) 20%, var(--ivory));
+  --card: color-mix(in srgb, var(--ivory) 45%, white);
+  --wash: color-mix(in srgb, var(--gold) 18%, var(--ivory));
+  --serif: "Yu Mincho", "Hiragino Mincho ProN", "Noto Serif CJK JP", serif;
+}
+.page * {
+  box-sizing: border-box;
+}
+.page {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--ivory);
+  color: var(--ink);
+  font:
+    14px/1.65 "Noto Sans CJK JP",
+    "Hiragino Sans",
+    sans-serif;
+}
+.header {
+  background: var(--ink);
+  color: var(--ivory);
+  border-bottom: 1px solid var(--gold-deep);
+}
+.headerContent {
+  width: min(564px, calc(100% - 36px));
+  min-height: 65px;
+  margin: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 14px;
+  padding: 10px 0;
+}
+.brand {
+  font: 600 clamp(17px, 5vw, 23px)/1.35 var(--serif);
+  letter-spacing: 0.04em;
+}
+.headerLabel {
+  padding-left: 14px;
+  border-left: 1px solid var(--gold-deep);
+  color: var(--ivory);
+  font-size: 12px;
+  font-weight: 600;
+}
+.main {
+  max-width: 600px;
+  margin: auto;
+  padding: 30px 18px 42px;
+}
+.page h1,
+.page h2,
+.page p {
+  margin: 0;
+}
+.page h1 {
+  font-size: 27px;
+  letter-spacing: -0.045em;
+  margin-bottom: 4px;
+}
+.page h2 {
+  font-size: 18px;
+  letter-spacing: -0.035em;
+  margin-bottom: 15px;
+}
+.page .intro {
+  margin-bottom: 22px;
+  color: var(--muted);
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  gap: 6px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 11px;
+}
+.steps li {
+  border-top: 2px solid var(--line);
+  padding: 8px 0 0;
+}
+.steps [aria-current] {
+  border-color: var(--vermilion);
+  color: var(--vermilion);
+  font-weight: bold;
+}
+.card {
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 18px;
+  padding: 19px;
+}
+.fields {
+  display: grid;
+  /* 幅320pxでも日付が途中で切れない幅を確保する。 */
+  grid-template-columns: minmax(160px, 1.15fr) minmax(0, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.page label {
+  display: grid;
+  gap: 5px;
+  font-weight: 600;
+  min-width: 0;
+}
+/* 詳細度を上げず、.primary などの文字色を優先させる。 */
+.page :where(button, input, select) {
+  font: inherit;
+  color: inherit;
+}
+.page :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  height: 43px;
+  /* 16px未満だとiPhoneが入力時に画面を拡大する。 */
+  font-size: 16px;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 8px;
+}
+.page button {
+  cursor: pointer;
+  border-radius: 8px;
+  min-height: 44px;
+}
+.page :is(button, input, select):focus-visible {
+  outline: 2px solid var(--gold-deep);
+  outline-offset: 3px;
+}
+.slots {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 7px;
+}
+.slot {
+  background: white;
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.slot[aria-pressed="true"] {
+  background: var(--wash);
+  border: 2px solid var(--vermilion);
+  color: var(--vermilion);
+}
+.slot:disabled {
+  color: var(--muted);
+  background: var(--ivory);
+  cursor: default;
+}
+.muted {
+  color: var(--muted);
+  font-size: 12px;
+}
+.page .selection {
+  background: var(--wash);
+  color: var(--ink);
+  border-radius: 9px;
+  padding: 11px 12px;
+  margin: 15px 0;
+  font-weight: 600;
+  font-size: 13px;
+}
+.primary {
+  width: 100%;
+  background: var(--vermilion);
+  color: var(--card);
+  border: 0;
+  padding: 9px 13px;
+  font-weight: 700;
+}
+.primary:disabled {
+  background: var(--ivory);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  cursor: default;
+}
+.back {
+  border: 0;
+  background: none;
+  color: var(--vermilion);
+  padding: 0 5px;
+  text-decoration: underline;
+}
+.stack {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0;
+}
+.details {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 15px;
+  margin: 14px 0 22px;
+  overflow-wrap: anywhere;
+}
+.details dd {
+  margin: 0;
+  font-weight: 650;
+}
+.details dt {
+  color: var(--muted);
+}
+.done {
+  background: var(--wash);
+  color: var(--vermilion);
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 14px;
+  font-size: 21px;
+}
+.page .smallPrint {
+  text-align: center;
+  margin: 15px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.page .notice {
+  padding: 10px;
+  margin-bottom: 12px;
+  background: var(--wash);
+  color: var(--vermilion);
+  border-radius: 8px;
+}
