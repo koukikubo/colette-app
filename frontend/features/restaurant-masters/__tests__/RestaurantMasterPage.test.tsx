@@ -392,7 +392,7 @@ describe("RestaurantMasterMasterPage", () => {
     mocks.createRestaurantMaster.mockResolvedValue({
       status: "success",
       data: {
-        restaurant_master: {},
+        restaurant_master: { id: 1, code: "C01" },
       },
     });
 
@@ -447,18 +447,23 @@ describe("RestaurantMasterMasterPage", () => {
     );
 
     await waitFor(() => {
-      expect(mocks.createRestaurantMaster).toHaveBeenCalledWith({
-        restaurant_master: {
-          restaurant_master_type_id: 10,
-          name: "カウンター1",
-          capacity: 2,
-          active: true,
-          memo: "入口側のカウンター",
+      expect(mocks.createRestaurantMaster).toHaveBeenCalledWith(
+        {
+          restaurant_master: {
+            restaurant_master_type_id: 10,
+            name: "カウンター1",
+            capacity: 2,
+            active: true,
+            memo: "入口側のカウンター",
+          },
         },
-      });
+        expect.any(String),
+      );
     });
 
-    expect(mocks.fetchRestaurantMasters).toHaveBeenCalledTimes(2);
+    await waitFor(() =>
+      expect(mocks.fetchRestaurantMasters).toHaveBeenCalledTimes(2),
+    );
   });
 
   // 入力チェック
@@ -765,18 +770,21 @@ describe("RestaurantMasterMasterPage", () => {
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "登録できたか確認できません。",
+      "登録結果を確認できません。同じ内容で再試行してください。入力と送信キーを保持しています。",
     );
 
-    expect(mocks.createRestaurantMaster).toHaveBeenCalledWith({
-      restaurant_master: {
-        restaurant_master_type_id: 10,
-        name: "カウンター1",
-        capacity: 1,
-        active: true,
-        memo: null,
+    expect(mocks.createRestaurantMaster).toHaveBeenCalledWith(
+      {
+        restaurant_master: {
+          restaurant_master_type_id: 10,
+          name: "カウンター1",
+          capacity: 1,
+          active: true,
+          memo: null,
+        },
       },
-    });
+      expect.any(String),
+    );
 
     // 登録失敗時は一覧を再取得しない
     expect(mocks.fetchRestaurantMasters).toHaveBeenCalledTimes(1);

@@ -106,18 +106,11 @@ class Api::V1::CustomersController < Api::V1::BaseController
   end
 
   def create
-    customer = Customer.new(customer_create_params)
-
-    # クライアントから担当者IDを受け取らず、
-    # 認証済みセッションの担当者を設定する。
-    customer.created_by_staff = current_staff
-    customer.updated_by_staff = current_staff
-
-    if customer.save
-      render_customer(customer, status: :created)
-    else
-      render_validation_error(customer)
-    end
+    customer = ::Customers::IdempotentCreator.call(attributes: customer_create_params,
+      current_staff: current_staff, key: request.headers["Idempotency-Key"])
+    render_customer(customer, status: :created)
+  rescue ::Customers::IdempotentCreator::ConflictingRequestError => error
+    render_error(message: error.message, status: :conflict, code: "idempotency_conflict")
   end
 
   def update

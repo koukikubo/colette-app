@@ -422,6 +422,7 @@ RSpec.describe "Api::V1::StandardListMasters", type: :request do
         "#{standard_list_master.id}",
         params: {
           standard_list_master: {
+            lock_version: standard_list_master.lock_version,
             label: "男性（更新）",
             description: "変更後",
             active: true
@@ -449,6 +450,7 @@ RSpec.describe "Api::V1::StandardListMasters", type: :request do
         "#{standard_list_master.id}",
         params: {
           standard_list_master: {
+            lock_version: standard_list_master.lock_version,
             label: standard_list_master.label,
             description: standard_list_master.description,
             active: false
@@ -469,6 +471,7 @@ RSpec.describe "Api::V1::StandardListMasters", type: :request do
         "#{standard_list_master.id}",
         params: {
           standard_list_master: {
+            lock_version: standard_list_master.lock_version,
             label: "",
             description: standard_list_master.description,
             active: standard_list_master.active
@@ -489,6 +492,7 @@ RSpec.describe "Api::V1::StandardListMasters", type: :request do
         "#{other_item.id}",
         params: {
           standard_list_master: {
+            lock_version: standard_list_master.lock_version,
             label: "不正更新",
             description: nil,
             active: false
@@ -509,6 +513,7 @@ RSpec.describe "Api::V1::StandardListMasters", type: :request do
         "#{standard_list_master.id}",
         params: {
           standard_list_master: {
+            lock_version: standard_list_master.lock_version,
             display_color: "#2563EB"
           }
         },
@@ -542,6 +547,7 @@ RSpec.describe "Api::V1::StandardListMasters", type: :request do
         "#{standard_list_master.id}",
         params: {
           standard_list_master: {
+            lock_version: standard_list_master.lock_version,
             display_color: "blue"
           }
         },
@@ -575,6 +581,7 @@ RSpec.describe "Api::V1::StandardListMasters", type: :request do
           "#{standard_list_master.id}",
           params: {
             standard_list_master: {
+            lock_version: standard_list_master.lock_version,
               display_color: "#2563EB"
             }
           },

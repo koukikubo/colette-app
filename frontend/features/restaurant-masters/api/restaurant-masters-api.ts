@@ -36,10 +36,14 @@ export function fetchRestaurantMaster(id: number | string) {
 }
 
 /*席マスタを登録する*/
-export function createRestaurantMaster(payload: CreateRestaurantMasterRequest) {
+export function createRestaurantMaster(
+  payload: CreateRestaurantMasterRequest,
+  key: string,
+) {
   return apiFetch<RestaurantMasterResponse>(RESTAURANT_MASTERS_API_API_PATH, {
     method: "POST",
     body: payload,
+    headers: { "Idempotency-Key": key },
   });
 }
 

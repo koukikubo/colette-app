@@ -5,6 +5,7 @@ class Api::V1::Rf::CalculationRunsController <
   before_action :require_owner!,
               only: %i[
                 create
+                retry_delivery
                 activate
                 restore
                 rollback
@@ -80,7 +81,8 @@ class Api::V1::Rf::CalculationRunsController <
       Rf::CalculationRunStarter.call(
         rule_set: rf_rule_set,
         base_date: base_date,
-        started_by_staff: current_staff
+        started_by_staff: current_staff,
+        request_key: required_request_key
       )
 
     render_success(
@@ -92,12 +94,22 @@ class Api::V1::Rf::CalculationRunsController <
       },
       status: :accepted
     )
+  rescue Rf::CalculationRunStarter::RequestConflictError => error
+    render_error(message: error.message, status: :conflict, code: "idempotency_conflict")
   rescue Rf::CalculationRunStarter::InvalidRuleSetError => error
     render_error(
       message: "RFランクを計算できません",
       errors: [ error.message ],
-      status: :unprocessable_content
+      status: :unprocessable_content,
+      code: "rf_calculation_rejected"
     )
+  end
+
+  # 新しい計算履歴を作らず、保存済みの履歴のJob配送だけを復旧する。
+  def retry_delivery
+    run = RfCalculationRun.find(params[:id])
+    Rf::CalculationRunDelivery.call(calculation_run: run)
+    render_success(data: { calculation_run: serialize_calculation_run(run) }, status: :accepted)
   end
 
   def results
@@ -287,6 +299,14 @@ class Api::V1::Rf::CalculationRunsController <
         )
 
         nil
+  end
+
+  def required_request_key
+    value = request.headers["Idempotency-Key"]
+    unless value.is_a?(String) && value.match?(/\A[A-Za-z0-9_-]{16,128}\z/)
+      raise ActionController::BadRequest, "有効なIdempotency-Keyが必要です"
+    end
+    value
   end
 
   def calculation_params

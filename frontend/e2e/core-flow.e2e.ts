@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Dialog, type Page } from "@playwright/test";
 
 // 全体画像で固定ヘッダーが画面途中へ写り込まないよう、撮影前に先頭へ戻す。
 async function captureDashboard(page: Page, path: string) {
@@ -26,6 +26,39 @@ test("ログインから顧客・予約・来店完了・RF計算適用まで", 
     .fill(process.env.E2E_PASSWORD!);
   await page.getByRole("button", { name: "ログイン", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
+  // 再取得の応答だけを遅らせ、実グラフのDOM・選択と開いたセクションを保持する。
+  const analysis = page.getByRole("region", {
+    name: "店舗と顧客の分析",
+    exact: true,
+  });
+  await expect(analysis).toBeVisible();
+  await page.getByText("月別：従来の予約・来店の推移", { exact: true }).click();
+  const period = page.getByRole("combobox", { name: "表示期間", exact: true });
+  await period.selectOption("3");
+  const existingPeriod = await period.elementHandle();
+  let release!: () => void;
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await page.route("**/api/v1/dashboard_analytics", async (route) => {
+    await held;
+    await route.fulfill({ response: await route.fetch() });
+  });
+  await page
+    .getByRole("button", { name: "最新情報に更新", exact: true })
+    .click();
+  await expect(analysis).toHaveAttribute("aria-busy", "true");
+  await expect(period).toHaveValue("3");
+  expect(await existingPeriod!.evaluate((element) => element.isConnected)).toBe(
+    true,
+  );
+  release();
+  await expect(analysis).toHaveAttribute("aria-busy", "false");
+  await expect(period).toHaveValue("3");
+  expect(await existingPeriod!.evaluate((element) => element.isConnected)).toBe(
+    true,
+  );
+  await page.unroute("**/api/v1/dashboard_analytics");
   // 初期DBのゼロ件と算出不能を実API・画面で確認し、店舗日付の予約導線をキーボードで開く。
   const emptyDashboard = await page.request.get("/api/v1/dashboard");
   expect(emptyDashboard.status()).toBe(200);
@@ -37,12 +70,39 @@ test("ログインから顧客・予約・来店完了・RF計算適用まで", 
     page.getByRole("link", { name: "本日の予約一覧", exact: true }),
   ).toHaveAttribute("href", `/reservations?date=${empty.date}`);
   await captureDashboard(page, "test-results/dashboard-empty-desktop.png");
+  // 実APIの要求を数え、取消本文の先読み・日付変更時の席再取得を防ぐ。
+  const reservationReads = { timeline: 0, masters: 0, canceled: 0 };
+  const trackReservationReads = (
+    request: import("@playwright/test").Request,
+  ) => {
+    if (request.method() !== "GET") return;
+    const url = new URL(request.url());
+    if (url.pathname === "/api/v1/restaurant_masters")
+      reservationReads.masters++;
+    if (url.pathname !== "/api/v1/reservations") return;
+    if (url.searchParams.get("view") === "timeline")
+      reservationReads.timeline++;
+    if (url.searchParams.get("state") === "canceled")
+      reservationReads.canceled++;
+  };
+  page.on("request", trackReservationReads);
   await page
     .getByRole("link", { name: "本日の予約一覧", exact: true })
     .press("Enter");
   await expect(page).toHaveURL(
     new RegExp(`/reservations\\?date=${empty.date}$`),
   );
+  await expect(
+    page.locator('[data-page-guide="reservation-timeline"]'),
+  ).toBeVisible();
+  expect(reservationReads).toEqual({ timeline: 1, masters: 1, canceled: 0 });
+  await page.getByRole("button", { name: "前日", exact: true }).click();
+  await expect.poll(() => reservationReads.timeline).toBe(2);
+  await expect(
+    page.getByRole("button", { name: "予約一覧を更新" }),
+  ).toBeEnabled();
+  expect(reservationReads).toEqual({ timeline: 2, masters: 1, canceled: 0 });
+  page.off("request", trackReservationReads);
 
   const withoutCsrf = await page.request.post("/api/v1/customers", {
     data: {
@@ -71,16 +131,36 @@ test("ログインから顧客・予約・来店完了・RF計算適用まで", 
       .getByRole("textbox", { name: "席名", exact: true })
       .fill(seatName);
     await dialog.getByLabel("定員", { exact: true }).fill("2");
+    let committedSeat: number | undefined;
+    const seatKeys: string[] = [];
+    await page.route("**/api/v1/restaurant_masters", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      seatKeys.push(route.request().headers()["idempotency-key"]);
+      if (seatKeys.length === 1) {
+        const response = await route.fetch();
+        expect(response.status()).toBe(201);
+        committedSeat = (await response.json()).data.restaurant_master.id;
+        return route.abort("failed");
+      }
+      await route.continue();
+    });
     const created = page.waitForResponse(
       (response) =>
         response.url().endsWith("/api/v1/restaurant_masters") &&
         response.request().method() === "POST",
     );
     await dialog.getByRole("button", { name: "登録する", exact: true }).click();
+    await dialog
+      .getByRole("button", { name: "同じ内容で再試行", exact: true })
+      .click();
     const response = await created;
     expect(response.status()).toBe(201);
     const seat = (await response.json()).data.restaurant_master;
     expect(seat.code).toBe(code);
+    expect(seat.id).toBe(committedSeat);
+    expect(seatKeys).toHaveLength(2);
+    expect(seatKeys[1]).toBe(seatKeys[0]);
+    await page.unroute("**/api/v1/restaurant_masters");
     if (code === "T01") tableId = seat.id;
     await expect(dialog).not.toBeVisible();
     await expect(
@@ -114,15 +194,41 @@ test("ログインから顧客・予約・来店完了・RF計算適用まで", 
     .fill("イーツーイーコキャク");
   await page.getByLabel("電話番号", { exact: true }).fill("09000001234");
   await page.getByRole("button", { name: "登録内容を確認" }).click();
+  // Railsの保存後に応答だけを失わせ、同じキーで1件へ収束することを確認する。
+  let committedId: number | undefined;
+  const keys: string[] = [];
+  await page.route("**/api/v1/customers", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    keys.push(route.request().headers()["idempotency-key"]);
+    if (keys.length === 1) {
+      const committed = await route.fetch();
+      expect(committed.status()).toBe(201);
+      committedId = (await committed.json()).data.customer.id;
+      return route.abort("failed");
+    }
+    await route.continue();
+  });
   const customerResponse = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/v1/customers") &&
       response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "登録する", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "登録結果を確認できません",
+  );
+  await expect(page.getByRole("textbox", { name: /^顧客名/ })).toBeDisabled();
+  await page
+    .getByRole("button", { name: "同じ内容で再試行", exact: true })
+    .click();
   const savedCustomer = await customerResponse;
   expect(savedCustomer.status()).toBe(201);
   const customer = (await savedCustomer.json()).data.customer;
+  expect(customer.id).toBe(committedId);
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toBeTruthy();
+  expect(keys[1]).toBe(keys[0]);
+  await page.unroute("**/api/v1/customers");
   await expect(
     page.getByText("顧客情報を保存しました。", { exact: true }),
   ).toBeVisible();
@@ -159,11 +265,8 @@ test("ログインから顧客・予約・来店完了・RF計算適用まで", 
     page.getByRole("checkbox", { name: /E2Eテーブル/ }),
   ).toBeChecked();
   await page.getByLabel(/^予約者名/).fill("入力保全の確認");
+  page.once("dialog", (dialog) => dialog.dismiss());
   await page.keyboard.press("Escape");
-  await expect(
-    page.getByRole("alertdialog", { name: "入力内容を破棄しますか？" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "編集を続ける", exact: true }).click();
   await expect(page.getByLabel(/^予約者名/)).toHaveValue("入力保全の確認");
   await page.getByRole("searchbox", { name: "顧客検索キーワード" }).fill(name);
   await page.getByRole("button", { name: "検索", exact: true }).click();
@@ -194,6 +297,13 @@ test("ログインから顧客・予約・来店完了・RF計算適用まで", 
   await expect(
     page.getByRole("dialog", { name: "予約詳細", exact: true }),
   ).toBeVisible();
+  // 確認済み操作の一時的な保護履歴は、編集へのreplace前に解消される。
+  await page
+    .getByRole("button", { name: "内容を確認済みにする", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "内容を確認済みにする", exact: true }),
+  ).toHaveCount(0);
   // 編集の中止・保存のどちらも、詳細を閉じれば元のタイムラインへ戻る。
   for (const save of [false, true]) {
     await page.getByRole("link", { name: /編集する/ }).click();
@@ -336,15 +446,37 @@ test("ログインから顧客・予約・来店完了・RF計算適用まで", 
   await page.goto(`/reservations/${reservation.id}`);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.goto("/rf-management");
+  let originalRunId: number | undefined;
+  let originalStartKey: string | undefined;
+  await page.route("**/api/v1/rf_calculation_runs", async (route) => {
+    if (route.request().method() === "POST" && originalRunId === undefined) {
+      originalStartKey = route.request().headers()["idempotency-key"];
+      const response = await route.fetch();
+      expect(response.status()).toBe(202);
+      originalRunId = (await response.json()).data.calculation_run.id;
+      await route.abort("failed");
+    } else await route.continue();
+  });
+  await page.getByRole("button", { name: "RF計算を実行", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "同じ計算開始を再試行", exact: true }),
+  ).toBeVisible();
   const calculationResponse = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/v1/rf_calculation_runs") &&
       response.request().method() === "POST",
   );
-  await page.getByRole("button", { name: "RF計算を実行", exact: true }).click();
+  await page
+    .getByRole("button", { name: "同じ計算開始を再試行", exact: true })
+    .click();
   const accepted = await calculationResponse;
   expect(accepted.status()).toBe(202);
   const run = (await accepted.json()).data.calculation_run;
+  expect(run.id).toBe(originalRunId);
+  expect(accepted.request().headers()["idempotency-key"]).toBe(
+    originalStartKey,
+  );
+  await page.unroute("**/api/v1/rf_calculation_runs");
   await expect(
     page.getByText("RF計算が完了しました", { exact: true }),
   ).toBeVisible();
@@ -470,9 +602,17 @@ test("分析ダッシュボードとタブレット表示", async ({ page }) => 
   // Next.js標準のルート読み上げ通知ではなく、業務画面の取得エラーを検証する。
   const dashboardAlert = page.locator(".colette-page").getByRole("alert");
   await expect(dashboardAlert).toBeVisible();
+  await expect(dashboardAlert).toContainText("前回取得した内容");
+  // 一時的な通信失敗でも前回の実数値を残す。取得失敗をゼロ件と扱わない。
   await expect(
     page.getByRole("heading", { name: "店舗とお客様の傾向" }),
-  ).not.toBeVisible();
+  ).toBeVisible();
+  await expect(
+    page
+      .getByText("年間累計来店", { exact: true })
+      .locator("..")
+      .getByText(`${analytics.kpis.annual_visits}件`, { exact: true }),
+  ).toBeVisible();
   await page.unroute("**/api/v1/dashboard_analytics");
   await page
     .getByRole("button", { name: "最新情報に更新", exact: true })
@@ -582,7 +722,10 @@ async function calculateBreakdownRun(
   date: string,
   csrf: string,
 ) {
-  const headers = { "X-CSRF-Token": csrf };
+  const headers = {
+    "X-CSRF-Token": csrf,
+    "Idempotency-Key": `rf-start-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  };
   const response = await page.request.post("/api/v1/rf_calculation_runs", {
     headers,
     data: { rf_calculation: { rf_rule_set_id: ruleId, base_date: date } },
@@ -626,7 +769,7 @@ test("RF人数・セルから固定履歴の内訳と予約履歴へ進み条件
   const addedIds: number[] = [];
   for (const index of [1, 2]) {
     const created = await page.request.post("/api/v1/customers", {
-      headers: { "X-CSRF-Token": csrf },
+      headers: { "X-CSRF-Token": csrf, "Idempotency-Key": crypto.randomUUID() },
       data: {
         customer: {
           customer_kind: "individual",
@@ -880,6 +1023,48 @@ test("未処理予約の選択一括処理と応答喪失からの復旧", async
     expect(response.status()).toBe(201);
     bookings.push((await response.json()).data.reservation);
   }
+  // 日付pushで同じ一覧が残っても、Back承認後の新しい選択を保護し続ける。
+  const previousDay = day(2);
+  await page.goto(`/reservations?date=${previousDay}`);
+  await expect(page.getByLabel("予約表示日")).toHaveValue(previousDay);
+  await page.getByRole("button", { name: "翌日", exact: true }).click();
+  await expect(page.getByLabel("予約表示日")).toHaveValue(yesterday);
+  await page
+    .getByRole("button", { name: "退店未処理の予約を確認", exact: true })
+    .click();
+  await page
+    .getByRole("checkbox", { name: `${prefix}通常を選択`, exact: true })
+    .check();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.goBack();
+  await expect(page.getByLabel("予約表示日")).toHaveValue(previousDay);
+  await page.getByRole("button", { name: "選択を解除", exact: true }).click();
+  await page
+    .getByRole("checkbox", { name: `${prefix}過去を選択`, exact: true })
+    .check();
+  const previousDayUrl = page.url();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByRole("link", { name: "顧客管理", exact: true }).click();
+  await expect(page).toHaveURL(previousDayUrl);
+  await expect(
+    page.getByRole("checkbox", { name: `${prefix}過去を選択`, exact: true }),
+  ).toBeChecked();
+  // 選択済みの日の保護履歴へ日付Backで戻る経路でも、所有権を失わない。
+  await page.getByRole("button", { name: "翌日", exact: true }).click();
+  await expect(page.getByLabel("予約表示日")).toHaveValue(yesterday);
+  const acceptDateBack = (dialog: Dialog) => dialog.accept();
+  page.on("dialog", acceptDateBack);
+  await page.goBack();
+  await expect(page.getByLabel("予約表示日")).toHaveValue(previousDay);
+  page.off("dialog", acceptDateBack);
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByRole("link", { name: "顧客管理", exact: true }).click();
+  await expect(page).toHaveURL(previousDayUrl);
+  await expect(
+    page.getByRole("checkbox", { name: `${prefix}過去を選択`, exact: true }),
+  ).toBeChecked();
+  await page.getByRole("button", { name: "選択を解除", exact: true }).click();
+  await page.waitForFunction(() => !window.history.state?.coletteMutationGuard);
   // 新規フォームはマスタの予約確定を初期選択する。
   await page.goto(`/reservations/new?date=${yesterday}`);
   await expect(page.getByRole("combobox", { name: /^予約状況/ })).toHaveText(
@@ -895,6 +1080,49 @@ test("未処理予約の選択一括処理と応答喪失からの復旧", async
   await expect(
     page.getByRole("checkbox", { name: `${prefix}過去を選択`, exact: true }),
   ).toHaveCount(0);
+  await page
+    .getByRole("checkbox", { name: `${prefix}通常を選択`, exact: true })
+    .check();
+  // 選択破棄を承認した移動では、timelineの保護履歴を残してBackを二重化しない。
+  const selectedTimelineUrl = page.url();
+  // 詳細モーダルの裏に一覧が保持されても、同じ日付へ戻った後の選択を保護する。
+  page.once("dialog", (dialog) => dialog.accept());
+  await page
+    .locator('[data-page-guide="reservation-pending"]')
+    .getByRole("link", { name: new RegExp(`${prefix}通常`) })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "予約詳細", exact: true }),
+  ).toBeVisible();
+  const acceptDetailBack = (dialog: Dialog) => dialog.accept();
+  page.on("dialog", acceptDetailBack);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page).toHaveURL(selectedTimelineUrl);
+  page.off("dialog", acceptDetailBack);
+  await page.getByRole("button", { name: "選択を解除", exact: true }).click();
+  await page
+    .getByRole("checkbox", { name: `${prefix}通常を選択`, exact: true })
+    .check();
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByRole("link", { name: "顧客管理", exact: true }).click();
+  await expect(page).toHaveURL(selectedTimelineUrl);
+  await expect(
+    page.getByRole("checkbox", { name: `${prefix}通常を選択`, exact: true }),
+  ).toBeChecked();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("link", { name: "顧客管理", exact: true }).click();
+  await expect(page).toHaveURL(/\/customers$/);
+  await page.goBack();
+  await expect(page).toHaveURL(selectedTimelineUrl);
+  await page.goBack();
+  await expect(page).toHaveURL(
+    new RegExp(`/reservations/new\\?date=${yesterday}$`),
+  );
+  await page.goForward();
+  await expect(page).toHaveURL(selectedTimelineUrl);
+  await page
+    .getByRole("button", { name: "退店未処理の予約を確認", exact: true })
+    .click();
   await page
     .getByRole("checkbox", { name: `${prefix}通常を選択`, exact: true })
     .check();

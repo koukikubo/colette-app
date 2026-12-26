@@ -18,7 +18,7 @@ export function safeReturnPath(value: string | null) {
   // 正規化後のパスでも検証し、外部URLやAPI・ログインへの誘導を許可しない。
   if (
     target.origin !== "https://colette.invalid" ||
-    !/^\/(dashboard|customers|reservations|rf-analysis|rf-customer-transitions|rf-customers|rf-rank-drops|rf-management|standard-codes|staff-masters|restaurant-masters|account)(\/|$)/.test(
+    !/^\/(dashboard|customers|reservations|rf-analysis|rf-customer-transitions|rf-customers|rf-rank-drops|rf-management|standard-codes|staff-masters|restaurant-masters|account|notices)(\/|$)/.test(
       target.pathname,
     )
   )

@@ -126,7 +126,8 @@ RSpec.describe "Api::V1::RfCalculationRuns",
         .with(
           rule_set: rule_set,
           base_date: Date.new(2026, 9, 22),
-          started_by_staff: login_staff
+          started_by_staff: login_staff,
+          request_key: kind_of(String)
         )
         .once
 
@@ -195,6 +196,7 @@ RSpec.describe "Api::V1::RfCalculationRuns",
         :unprocessable_content
       )
 
+      expect(response_body["code"]).to eq("rf_calculation_rejected")
       expect(response_body["message"])
         .to eq("RFランクを計算できません")
     end

@@ -43,6 +43,11 @@ export type RfCalculationRunInput = {
 };
 
 export type RfCalculationRun = {
+  enqueue_state?: "not_registered" | "registering" | "registered" | "failed";
+  enqueue_attempted_at?: string | null;
+  enqueued_at?: string | null;
+  enqueue_error?: string | null;
+  delivery_retryable?: boolean;
   execution_source?: "manual" | "monthly" | "daily";
   scheduled_month?: string | null;
   scheduled_on?: string | null;
@@ -69,6 +74,11 @@ export type RfCalculationRun = {
 };
 
 export type RfCalculationRunSummary = {
+  enqueue_state?: "not_registered" | "registering" | "registered" | "failed";
+  enqueue_attempted_at?: string | null;
+  enqueued_at?: string | null;
+  enqueue_error?: string | null;
+  delivery_retryable?: boolean;
   execution_source?: "manual" | "monthly" | "daily";
   scheduled_month?: string | null;
   scheduled_on?: string | null;

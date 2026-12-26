@@ -1,5 +1,6 @@
 "use client";
 
+import { useReservationModalDirty } from "../layouts/reservation-modal-dirty-context";
 import { useRef, useState } from "react";
 import { formatReservationDateTimeLocal } from "../../utils/reservation-date";
 import { useCurrentTime } from "../../hooks/useCurrentTime";
@@ -68,6 +69,10 @@ function ReservationStatusActionsContent({
   const [notice, setNotice] = useState<string | null>(null);
   const [uncertain, setUncertain] = useState(false);
   const [conflict, setConflict] = useState(false);
+  const guard = useReservationModalDirty(
+    dialog === "correct" && (!!reason || editBooking || result !== "pending"),
+    busy || uncertain,
+  );
   const inFlight = useRef(false);
   const pending = useRef<PendingOperation | null>(null);
   const processed = Boolean(
@@ -82,15 +87,17 @@ function ReservationStatusActionsContent({
 
   // 保存成功後の再取得失敗を、保存失敗として再送させない。
   function refreshAfterSave() {
-    try {
-      window.dispatchEvent(new Event("colette:reservations-changed"));
-      onStatusChanged?.();
-      router.refresh();
-    } catch {
-      setNotice(
-        "保存済みです。画面を再読み込みして最新情報を確認してください。",
-      );
-    }
+    guard.settle(() => {
+      try {
+        window.dispatchEvent(new Event("colette:reservations-changed"));
+        onStatusChanged?.();
+        router.refresh();
+      } catch {
+        setNotice(
+          "保存済みです。画面を再読み込みして最新情報を確認してください。",
+        );
+      }
+    });
   }
 
   // 応答を受け取れない場合は入力・版・キーを固定し、同じ操作だけを再送する。
@@ -150,8 +157,16 @@ function ReservationStatusActionsContent({
       );
       refreshAfterSave();
     } catch (error) {
+      const definitiveConflict =
+        error instanceof ApiClientError &&
+        ((error.status === 409 &&
+          error.code === "reservation_result_conflict") ||
+          (error.status === 422 &&
+            error.code === "reservation_result_rejected"));
       const ambiguous =
-        !(error instanceof ApiClientError) || error.status >= 500;
+        (uncertain && !definitiveConflict) ||
+        !(error instanceof ApiClientError) ||
+        error.status >= 500;
       setUncertain(ambiguous);
       if (!ambiguous) pending.current = null;
       if (error instanceof ApiClientError && error.status === 409)
@@ -233,6 +248,7 @@ function ReservationStatusActionsContent({
 
   return (
     <div className="space-y-2">
+      {guard.message && <p role="alert">{guard.message}</p>}
       <div className="flex flex-wrap gap-2">
         {processed ? (
           <Button
@@ -315,7 +331,8 @@ function ReservationStatusActionsContent({
       <AlertDialog
         open={dialog !== null}
         onOpenChange={(open) => {
-          if (!open && !busy) setDialog(null);
+          if (!open && !busy && (uncertain || guard.allowDiscard()))
+            setDialog(null);
         }}
       >
         <AlertDialogContent className="max-h-[85dvh] overflow-y-auto">

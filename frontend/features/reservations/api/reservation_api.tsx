@@ -21,6 +21,7 @@ function buildReservationsPath(params: ReservationListParams = {}): string {
   if (params.state) {
     searchParams.set("state", params.state);
   }
+  if (params.view) searchParams.set("view", params.view);
 
   if (params.page) searchParams.set("page", String(params.page));
   if (params.per_page) searchParams.set("per_page", String(params.per_page));
@@ -40,6 +41,11 @@ export function fetchReservations(
     cache: "no-store",
     signal,
   });
+}
+
+// 件数カードでは本文を取らず、取消一覧を開いた時だけ取得する。
+export function fetchCanceledReservations(date: string, signal?: AbortSignal) {
+  return fetchReservations({ date, state: "canceled" }, signal);
 }
 
 // 予約を登録する。

@@ -46,6 +46,12 @@ class RfCalculationRun < ApplicationRecord
 
   validate :calculation_period_must_be_valid
 
+  def delivery_retryable?
+    return false unless %w[pending processing].include?(status)
+    return false unless execution_source == "manual"
+    enqueue_state == "failed" || enqueue_attempted_at.nil? || enqueue_attempted_at <= Rf::CalculationRunDelivery::RETRY_AFTER.ago
+  end
+
   private
 
   def calculation_period_must_be_valid

@@ -76,13 +76,24 @@ export function fetchRfRuleSet(id: number, signal?: AbortSignal) {
   );
 }
 
-export function createRfCalculationRun(input: RfCalculationRunInput) {
+export function createRfCalculationRun(
+  input: RfCalculationRunInput,
+  requestKey: string = crypto.randomUUID(),
+) {
   return apiFetch<RfCalculationRunCreateResponse>(RF_CALCULATION_RUNS_PATH, {
     method: "POST",
+    headers: { "Idempotency-Key": requestKey },
     body: {
       rf_calculation: input,
     },
   });
+}
+
+export function retryRfCalculationDelivery(id: number) {
+  return apiFetch<RfCalculationRunCreateResponse>(
+    `${RF_CALCULATION_RUNS_PATH}/${encodeURIComponent(String(id))}/retry_delivery`,
+    { method: "POST" },
+  );
 }
 
 export function activateRfCalculationRun(id: number) {
