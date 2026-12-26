@@ -1,5 +1,22 @@
 # 依存関係の脆弱性対応（2026-12-03）
 
+## 追加監査（2026-12-27）
+
+mainの定期検査で、修正版のある指摘を次の範囲で解消する。監査基準・除外設定・直接依存の指定は変更しない。
+
+- `action_text-trix`: 2.1.19 → 2.1.21。[GHSA-gvfx-pgvh-w672](https://github.com/advisories/GHSA-gvfx-pgvh-w672)。
+- `crass`: 1.0.8 → 1.0.10。bundler-auditの指摘。
+- `kamal`: 2.11.0 → 2.13.0。[GHSA-4php-9m4f-pxp7](https://github.com/basecamp/kamal/security/advisories/GHSA-4php-9m4f-pxp7)。既定で起動するkamal-proxyの脆弱性。
+- `puma`: 8.0.4 → 8.0.5。GHSA-7q89-p6pc-544r / 9v95-fm6g-2gj5 / r3wq-wqc8-m4pv / rhp6-mwcq-4p4c / w67v-xw8r-x55m。既存指定`~> 8.0.3`の範囲内。
+- `bootsnap`: 1.26.1 → 1.27.1。GHSA-g89x-j74c-fw84。
+- `rdoc`: 8.0.0 → 8.2.0。GHSA-f2h7-gh53-jh39 / r7hm-9qmr-qfh4。
+- `parse5`: 8.0.1 → 8.1.1（必須依存の`entities`は8.0.0 → 9.0.0）。[GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84)。テスト用jsdom 29.1.1の許容範囲`^8.0.1`に収まるため、jsdomの更新やoverrideは行わない。
+- gosuのビルド用Go: 1.27.4 → 1.27.5。CVE-2026-97044 / 97048 / 97049 / 97050 / 97053。
+
+Kamalで配備する場合は、2.13.0がkamal-proxy 0.10.5以上を必要とするため、各ホストでproxyの再起動が必要になる。現在の`backend/config/deploy.yml`は雛形の値のままで、本番手順は[production-runbook.md](production-runbook.md)に従う。
+
+PostgreSQLイメージのOSパッケージには、修正版が提供されていないHIGH・CRITICALが残る。Runtime securityのレポートで追跡を続け、解消済みとは扱わない。既存の`colette_db`の再作成は行わない。
+
 ## 追加監査（2026-12-16）
 
 PR #299の再検査で、12月15日公開の[GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)を検出した。semverの範囲解析におけるReDoSで、6系の修正版は6.3.2。frontendの推移依存6.3.1だけを6.3.2へ更新し、公式npmレジストリのSHA-512でlockfileの完全性情報を合わせた。7系はすでに修正版7.8.6を使用している。直接依存・メジャーバージョン・監査基準・除外設定は変更しない。
