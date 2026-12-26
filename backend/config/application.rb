@@ -9,6 +9,10 @@ module Backend
     config.autoload_lib(ignore: %w[assets tasks])
     config.time_zone = "Asia/Tokyo"
     config.api_only = true
+    # bind mount上のログ障害を避ける。未指定時のファイル出力は維持する。
+    if ENV["RAILS_LOG_TO_STDOUT"] == "1"
+      config.logger = ActiveSupport::TaggedLogging.new(ActiveSupport::Logger.new($stdout))
+    end
 
     config.session_store :cookie_store,
                         key: "_colette_session",
