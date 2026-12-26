@@ -23,6 +23,7 @@ export function DashboardPage() {
   const { data, error, loading } = useApiRead<Dashboard>(
     "/api/v1/dashboard",
     reload,
+    { keepPreviousData: true },
   );
   // 一方のAPIが応答待ちでも再試行できるようにする。
   // useApiReadが旧リクエストを中断し、遅れて到着した応答を表示から除外する。
@@ -42,9 +43,9 @@ export function DashboardPage() {
         <summary className="cursor-pointer text-lg font-semibold">
           本日の予約状況
         </summary>
-        {loading ? (
+        {loading && !data ? (
           <p role="status">予約状況を取得しています。</p>
-        ) : error ? (
+        ) : error && !data ? (
           <p role="alert">{error}</p>
         ) : (
           data && (
@@ -80,6 +81,16 @@ export function DashboardPage() {
               </nav>
             </>
           )
+        )}
+        {data && loading && (
+          <p role="status">
+            予約状況を更新しています。表示は前回取得した内容です。
+          </p>
+        )}
+        {data && error && (
+          <p role="alert">
+            更新できませんでした。表示は前回取得した内容です。{error}
+          </p>
         )}
       </details>
     </div>
