@@ -176,7 +176,7 @@ GEM
       net-protocol
     net-ssh (7.3.10)
       logger
-    nio4r (2.7.5)
+    nio4r (2.8.1)
     nokogiri (1.19.7-aarch64-linux-gnu)
       racc (~> 1.4)
     nokogiri (1.19.7-aarch64-linux-musl)
@@ -206,7 +206,7 @@ GEM
       prettyprint
     prettyprint (0.2.0)
     prism (1.9.0)
-    puma (8.0.5)
+    puma (8.2.1)
       nio4r (~> 2.0)
     raabro (1.4.0)
     racc (1.8.1)
@@ -374,7 +374,7 @@ DEPENDENCIES
   image_processing (~> 2.2)
   kamal
   pg (~> 1.7)
-  puma (~> 8.0.3)
+  puma (~> 8.2.1)
   rack (~> 3.2.9)
   rack-cors
   rails (~> 8.1.3)
