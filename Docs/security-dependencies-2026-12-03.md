@@ -7,6 +7,9 @@ mainの定期検査で、修正版のある指摘を次の範囲で解消する�
 - `action_text-trix`: 2.1.19 → 2.1.21。[GHSA-gvfx-pgvh-w672](https://github.com/advisories/GHSA-gvfx-pgvh-w672)。
 - `crass`: 1.0.8 → 1.0.10。bundler-auditの指摘。
 - `kamal`: 2.11.0 → 2.13.0。[GHSA-4php-9m4f-pxp7](https://github.com/basecamp/kamal/security/advisories/GHSA-4php-9m4f-pxp7)。既定で起動するkamal-proxyの脆弱性。
+- `puma`: 8.0.4 → 8.0.5。GHSA-7q89-p6pc-544r / 9v95-fm6g-2gj5 / r3wq-wqc8-m4pv / rhp6-mwcq-4p4c / w67v-xw8r-x55m。既存指定`~> 8.0.3`の範囲内。
+- `bootsnap`: 1.26.1 → 1.27.1。GHSA-g89x-j74c-fw84。
+- `rdoc`: 8.0.0 → 8.2.0。GHSA-f2h7-gh53-jh39 / r7hm-9qmr-qfh4。
 - `parse5`: 8.0.1 → 8.1.1（必須依存の`entities`は8.0.0 → 9.0.0）。[GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84)。テスト用jsdom 29.1.1の許容範囲`^8.0.1`に収まるため、jsdomの更新やoverrideは行わない。
 - gosuのビルド用Go: 1.27.4 → 1.27.5。CVE-2026-97044 / 97048 / 97049 / 97050 / 97053。
 
