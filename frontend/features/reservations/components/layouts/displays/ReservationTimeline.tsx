@@ -1,4 +1,5 @@
 import { ReservationTimelineRow } from "./ReservationTimelineRow";
+import { ReservationTimelineClock } from "./ReservationTimelineClock";
 import { ReservationTableRow } from "@/features/restaurant-masters/types";
 
 /**
@@ -21,7 +22,7 @@ type ReservationTimelineProps = {
   tableRows: ReservationTableRow[];
   //現在表示している対象日。
   targetDate: string;
-  currentTime: Date;
+  currentTime?: Date;
   onReservationStatusChanged?: () => void;
 };
 
@@ -69,60 +70,62 @@ export function ReservationTimeline({
   });
 
   return (
-    <div
-      data-page-guide="reservation-timeline"
-      className="overflow-hidden rounded-lg border"
-    >
-      {/*表示時間が長いため、タイムライン部分を横スクロール可能にする。*/}
-      <div className="overflow-x-auto">
-        <div
-          className="min-w-max"
-          style={{
-            minWidth: `${totalWidthPx}px`,
-          }}
-        >
-          <TimelineHeader
-            hourLabels={hourLabels}
-            timelineStartMinutes={timelineStartMinutes}
-            timelineEndMinutes={timelineEndMinutes}
-          />
-
-          {sortedTableRows.map((row) => (
-            <ReservationTimelineRow
-              key={row.restaurantMaster.id}
-              label={row.restaurantMaster.name}
-              restaurantMasterId={
-                row.restaurantMaster.active
-                  ? row.restaurantMaster.id
-                  : undefined
-              }
-              description={[
-                row.restaurantMaster.code,
-                `定員${row.restaurantMaster.capacity}名`,
-                ...(!row.restaurantMaster.active
-                  ? ["利用停止・新規割当不可"]
-                  : []),
-              ].join(" / ")}
-              reservations={row.reservations}
-              targetDate={targetDate}
-              currentTime={currentTime}
+    <ReservationTimelineClock currentTime={currentTime}>
+      <div
+        data-page-guide="reservation-timeline"
+        className="overflow-hidden rounded-lg border"
+      >
+        {/*表示時間が長いため、タイムライン部分を横スクロール可能にする。*/}
+        <div className="overflow-x-auto">
+          <div
+            className="min-w-max"
+            style={{
+              minWidth: `${totalWidthPx}px`,
+            }}
+          >
+            <TimelineHeader
+              hourLabels={hourLabels}
               timelineStartMinutes={timelineStartMinutes}
               timelineEndMinutes={timelineEndMinutes}
-              hourLabels={hourLabels}
-              onReservationStatusChanged={onReservationStatusChanged}
             />
-          ))}
 
-          {tableRows.length === 0 ? (
-            <div className="p-6">
-              <p className="text-muted-foreground text-sm">
-                表示できる席がありません。
-              </p>
-            </div>
-          ) : null}
+            {sortedTableRows.map((row) => (
+              <ReservationTimelineRow
+                key={row.restaurantMaster.id}
+                label={row.restaurantMaster.name}
+                restaurantMasterId={
+                  row.restaurantMaster.active
+                    ? row.restaurantMaster.id
+                    : undefined
+                }
+                description={[
+                  row.restaurantMaster.code,
+                  `定員${row.restaurantMaster.capacity}名`,
+                  ...(!row.restaurantMaster.active
+                    ? ["利用停止・新規割当不可"]
+                    : []),
+                ].join(" / ")}
+                reservations={row.reservations}
+                targetDate={targetDate}
+                currentTime={currentTime}
+                timelineStartMinutes={timelineStartMinutes}
+                timelineEndMinutes={timelineEndMinutes}
+                hourLabels={hourLabels}
+                onReservationStatusChanged={onReservationStatusChanged}
+              />
+            ))}
+
+            {tableRows.length === 0 ? (
+              <div className="p-6">
+                <p className="text-muted-foreground text-sm">
+                  表示できる席がありません。
+                </p>
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
-    </div>
+    </ReservationTimelineClock>
   );
 }
 

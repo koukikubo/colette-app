@@ -14,7 +14,6 @@ import {
 } from "@/features/reservations/utils/reservation-table-rows";
 import { ReservationTimeline } from "./ReservationTimeline";
 import { UnassignedReservationList } from "./UnassignedReservationList";
-import { useCurrentTime } from "@/features/reservations/hooks/useCurrentTime";
 import { PendingCheckoutList } from "./PendingCheckoutList";
 import { CanceledReservationDrawer } from "./CanceledReservationDrawer";
 
@@ -23,7 +22,6 @@ type ReservationListPageProps = {
 };
 
 export function ReservationListPage({ targetDate }: ReservationListPageProps) {
-  const currentTime = useCurrentTime();
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [restaurantMasters, setRestaurantMasters] = useState<
     RestaurantMaster[]
@@ -233,7 +231,6 @@ export function ReservationListPage({ targetDate }: ReservationListPageProps) {
       <ReservationTimeline
         tableRows={tableRows}
         targetDate={targetDate}
-        currentTime={currentTime}
         onReservationStatusChanged={() => {
           setReloadKey((current) => current + 1);
         }}
