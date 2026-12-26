@@ -10,6 +10,9 @@
 #     schedule: at 5am every day
 
 production:
+  recover_rf_calculation_deliveries:
+    class: RecoverRfCalculationDeliveriesJob
+    schedule: every 5 minutes
   daily_rf_update:
     class: DailyRfUpdateJob
     schedule: "0 3 * * * Asia/Tokyo"

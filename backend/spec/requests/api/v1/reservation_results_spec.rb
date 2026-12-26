@@ -35,6 +35,7 @@ RSpec.describe "予約の手動退店と来店結果訂正", type: :request do
     %w[complete no_show].each do |action|
       change_result(action)
       expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["code"]).to eq("reservation_result_rejected")
     end
     expect(booking.reload.completed_at).to be_nil
   end

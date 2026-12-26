@@ -2,6 +2,7 @@ export type StandardListCode = {
   // T/C等の読み取り専用の業務コード。追加の希望条件などでは未設定。
   code?: string | null;
   id: number;
+  lock_version?: number;
   display_code: string;
   label: string;
   description: string | null;
@@ -20,6 +21,7 @@ export type StandardCodeUsagePlace = {
 
 export type StandardCode = {
   id: number;
+  lock_version?: number;
   // 利用者が追加した分類には、固定の業務キーを割り当てない。
   system_key: string | null;
   usage_place_id?: number | null;
@@ -53,5 +55,6 @@ export type StandardListCodeFormValues = {
 
 export type StandardListCodeUpdateValues =
   Partial<StandardListCodeFormValues> & {
+    lock_version: number;
     display_color?: string | null;
   };

@@ -115,6 +115,7 @@ Rails.application.routes.draw do
           controller: "rf/calculation_runs",
           only: %i[index create show ] do
         member do
+          post :retry_delivery
           patch :activate
           get :results
           patch :restore

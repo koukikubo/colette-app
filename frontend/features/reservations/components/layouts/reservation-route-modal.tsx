@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useRef } from "react";
 import { HelpButton } from "@/features/help/components/HelpButton";
 import { ReservationModalDirtyContext } from "./reservation-modal-dirty-context";
-import { ConfirmDiscardChangesDialog } from "@/components/common/ConfirmDiscardChangesDialog";
+import type { useMutationDraftGuard } from "@/hooks/useMutationDraftGuard";
 import { useRouter } from "next/navigation";
 
 import {
@@ -27,8 +27,13 @@ export function ReservationRouteModal({
 }: ReservationRouteModalProps) {
   const router = useRouter();
   const heading = useRef<HTMLHeadingElement>(null);
-  const [dirty, setDirty] = useState(false);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const guard = useRef<ReturnType<typeof useMutationDraftGuard> | null>(null);
+  const notify = useCallback(
+    (value: ReturnType<typeof useMutationDraftGuard> | null) => {
+      guard.current = value;
+    },
+    [],
+  );
 
   const close = () => {
     router.back();
@@ -37,8 +42,11 @@ export function ReservationRouteModal({
 
   const handleOpenChange = (open: boolean) => {
     if (!open) {
-      if (dirty) setConfirmDiscard(true);
-      else close();
+      if (!guard.current) {
+        close();
+        return;
+      }
+      if (guard.current.allowDiscard()) guard.current.release(close);
     }
   };
 
@@ -73,14 +81,9 @@ export function ReservationRouteModal({
           </DialogDescription>
         </DialogHeader>
 
-        <ReservationModalDirtyContext.Provider value={setDirty}>
+        <ReservationModalDirtyContext.Provider value={notify}>
           {children}
         </ReservationModalDirtyContext.Provider>
-        <ConfirmDiscardChangesDialog
-          open={confirmDiscard}
-          onOpenChange={setConfirmDiscard}
-          onConfirm={close}
-        />
       </DialogContent>
     </Dialog>
   );

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import type { ReservationFormValues } from "../../../types";
@@ -53,6 +53,7 @@ vi.mock("../../../components/form/ReservationForm", () => ({
 }));
 it("顧客解除だけの編集もEscapeと閉じる操作で破棄確認する", async () => {
   const user = userEvent.setup();
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   render(
     <ReservationRouteModal title="予約編集">
       <EditReservationFormContainer reservationId={1} />
@@ -63,15 +64,12 @@ it("顧客解除だけの編集もEscapeと閉じる操作で破棄確認する"
   await user.click(screen.getByRole("button", { name: "顧客選択を解除" }));
   expect(screen.getByText("解除済み")).toBeInTheDocument();
   await user.keyboard("{Escape}");
-  expect(await screen.findByRole("alertdialog")).toHaveTextContent(
-    "入力内容を破棄",
-  );
+  expect(confirm).toHaveBeenCalledWith("未保存の入力を破棄して移動しますか？");
   expect(mocks.back).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "編集を続ける" }));
   expect(screen.getByText("解除済み")).toBeInTheDocument();
+  confirm.mockReturnValue(true);
   await user.click(screen.getByRole("button", { name: "Close" }));
-  await user.click(screen.getByRole("button", { name: "破棄して移動" }));
-  expect(mocks.back).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(mocks.back).toHaveBeenCalledTimes(1));
 });
 it("変更していなければ確認なしで閉じる", async () => {
   const user = userEvent.setup();

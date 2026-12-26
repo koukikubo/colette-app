@@ -218,6 +218,9 @@ class Api::V1::ReservationsController < Api::V1::BaseController
       status: :conflict, code: "reservation_result_conflict")
   rescue Reservations::ResultChanger::ConflictingRequestError => error
     render_error(message: error.message, status: :conflict, code: "idempotency_conflict")
+  rescue ActiveRecord::RecordInvalid => error
+    # 保存済みキー照合後の業務検証は未保存が確定する。CSRFの事前422とは区別する。
+    render_validation_error(error.record, code: "reservation_result_rejected")
   end
 
   def required_lock_version
