@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { renderWithOwner as render } from "@/test-utils/auth";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ReservationListPage } from "../../../components/layouts/displays/ReservationListPage";
 import { ApiClientError } from "@/lib/api/api-client";
@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 
 const mocks = vi.hoisted(() => ({
   fetchReservations: vi.fn(),
+  fetchCanceledReservations: vi.fn(),
   fetchRestaurantMasters: vi.fn(),
   correctReservationResult: vi.fn(),
   completeReservation: vi.fn(),
@@ -17,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   noShowReservation: vi.fn(),
   refresh: vi.fn(),
 }));
+beforeEach(() => Object.values(mocks).forEach((mock) => mock.mockReset()));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/reservations",
@@ -27,6 +29,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/features/reservations/api/reservation_api", () => ({
   fetchReservations: mocks.fetchReservations,
+  fetchCanceledReservations: mocks.fetchCanceledReservations,
   correctReservationResult: mocks.correctReservationResult,
   completeReservation: mocks.completeReservation,
   cancelReservation: mocks.cancelReservation,
@@ -44,19 +47,19 @@ function mockReservationLists({
   active?: Reservation[];
   canceled?: Reservation[];
 }) {
-  mocks.fetchReservations
-    .mockResolvedValueOnce({
-      status: "success",
-      data: {
-        reservations: active,
-      },
-    })
-    .mockResolvedValueOnce({
-      status: "success",
-      data: {
-        reservations: canceled,
-      },
-    });
+  mocks.fetchReservations.mockResolvedValueOnce({
+    status: "success",
+    data: {
+      reservations: active,
+      summary: { canceled_count: canceled.length },
+    },
+  });
+  mocks.fetchCanceledReservations.mockResolvedValueOnce({
+    status: "success",
+    data: {
+      reservations: canceled,
+    },
+  });
 }
 
 describe("ReservationListPage", () => {
@@ -143,7 +146,7 @@ describe("ReservationListPage", () => {
     ).not.toBeInTheDocument();
     const before = mocks.fetchReservations.mock.calls.length;
     await user.click(screen.getByRole("button", { name: "予約一覧を更新" }));
-    expect(mocks.fetchReservations.mock.calls.length).toBe(before + 2);
+    expect(mocks.fetchReservations.mock.calls.length).toBe(before + 1);
   });
 
   it("指定日の予約情報を取得し、予約がない日のサマリーを表示する", async () => {
@@ -180,18 +183,12 @@ describe("ReservationListPage", () => {
       {
         date: "2026-09-08",
         state: "active",
+        view: "timeline",
       },
       expect.any(AbortSignal),
     );
 
-    expect(mocks.fetchReservations).toHaveBeenNthCalledWith(
-      2,
-      {
-        date: "2026-09-08",
-        state: "canceled",
-      },
-      expect.any(AbortSignal),
-    );
+    expect(mocks.fetchCanceledReservations).not.toHaveBeenCalled();
 
     expect(mocks.fetchRestaurantMasters).toHaveBeenCalledWith(
       expect.any(AbortSignal),
@@ -220,6 +217,7 @@ describe("ReservationListPage", () => {
       {
         date: "2026-09-08",
         state: "active",
+        view: "timeline",
       },
       expect.any(AbortSignal),
     );
