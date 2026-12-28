@@ -2,14 +2,30 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { StandardCodeMasterPage } from "@/features/standard-codes/components/management/StandardCodeMasterPage";
+import type { CodeListConditions } from "../types";
+import { pageResponse } from "./paged-codes";
+
 const api = vi.hoisted(() => ({
   bases: vi.fn(),
   items: vi.fn(),
   update: vi.fn(),
 }));
 vi.mock("@/features/standard-codes/api/standard-code-api", () => ({
-  fetchStandardCodes: api.bases,
-  fetchStandardListCodes: api.items,
+  fetchStandardCodePage: async (conditions: CodeListConditions) =>
+    pageResponse(
+      "standard_masters",
+      (await api.bases()).data.standard_masters,
+      conditions,
+    ),
+  fetchStandardListCodePage: async (
+    id: number,
+    conditions: CodeListConditions,
+  ) =>
+    pageResponse(
+      "standard_list_masters",
+      (await api.items(id)).data.standard_list_masters,
+      conditions,
+    ),
   createStandardCode: vi.fn(),
   updateStandardCode: vi.fn(),
   createStandardListCode: vi.fn(),

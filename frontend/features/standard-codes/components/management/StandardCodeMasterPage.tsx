@@ -1,369 +1,203 @@
 "use client";
 
+import { useCallback, useState } from "react";
+import { Plus } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 import { PermissionGate } from "@/features/staff-auth/components/session/PermissionGate";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Plus, RefreshCw } from "lucide-react";
-
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
-
 import {
   createStandardCode,
   createStandardListCode,
-  fetchStandardCodes,
   fetchStandardCode,
-  fetchStandardListCodes,
+  fetchStandardCodePage,
+  fetchStandardListCode,
+  fetchStandardListCodePage,
   updateStandardCode,
   updateStandardListCode,
 } from "@/features/standard-codes/api/standard-code-api";
-
-import type {
-  StandardCode,
-  StandardCodeFormValues,
-  StandardCodeUsagePlace,
-  StandardListCode,
-  StandardListCodeFormValues,
-} from "@/features/standard-codes/types";
-
 import { StandardCodeList } from "@/features/standard-codes/components/management/StandardCodeList";
 import { StandardListCodeList } from "@/features/standard-codes/components/management/StandardListCodeList";
-import { StandardListCodeFormDialog } from "../Dialog/StandardListCodeFormDialog";
+import { usePagedCodes } from "@/features/standard-codes/hooks/usePagedCodes";
+import {
+  DEFAULT_CODE_CONDITIONS,
+  type CodeActiveFilter,
+  type CodeListConditions,
+  type StandardCode,
+  type StandardCodeFormValues,
+  type StandardCodeUsagePlace,
+  type StandardListCode,
+  type StandardListCodeFormValues,
+} from "@/features/standard-codes/types";
+import { queryPage, useUrlQuery } from "@/hooks/useUrlQuery";
 import { ApiClientError } from "@/lib/api/api-client";
-import { StandardCodeFormDialog } from "../Dialog/StandardCodeFormDialog";
-import { Button } from "@/components/ui/button";
 
 import { StandardCodeConflict } from "../Dialog/StandardCodeConflict";
+import { StandardCodeFormDialog } from "../Dialog/StandardCodeFormDialog";
+import { StandardListCodeFormDialog } from "../Dialog/StandardListCodeFormDialog";
+import { CodeListPanel } from "./CodeListPanel";
 
-type ActiveFilter = "all" | "active" | "inactive";
 type DialogMode = "create" | "edit";
 
-const STANDARD_CODE_FETCH_ERROR_MESSAGE =
-  "基本コード一覧の取得に失敗しました。";
+function activeFilter(value: string | null): CodeActiveFilter {
+  return value === "inactive" || value === "all" ? value : "active";
+}
 
-const STANDARD_LIST_CODE_FETCH_ERROR_MESSAGE =
-  "選択肢コード一覧の取得に失敗しました。";
+// 保存した状態が検索対象から外れて一覧に出ないときの案内。
+function hiddenNotice(active: boolean, filter: CodeActiveFilter) {
+  if (filter === "all" || (filter === "active") === active) return null;
+  const label = active ? "有効" : "無効";
+  return `${label}にしました。検索対象を「${label}」にすると確認できます。`;
+}
 
-function filterStandardCodes(
-  standardCodes: StandardCode[],
-  queryText: string,
-  activeFilter: ActiveFilter,
-) {
-  const query = queryText.trim().toLowerCase();
-
-  return standardCodes.filter((standardCode) => {
-    const matchesQuery =
-      query === "" ||
-      standardCode.display_code.toLowerCase().includes(query) ||
-      standardCode.name.toLowerCase().includes(query);
-
-    const matchesActive =
-      activeFilter === "all" ||
-      (activeFilter === "active" && standardCode.active) ||
-      (activeFilter === "inactive" && !standardCode.active);
-
-    return matchesQuery && matchesActive;
-  });
+// 追加したコードは番号が最も大きいので、最終ページを開くと見つかる。
+async function lastPageConditions(
+  current: CodeActiveFilter,
+  createdActive: boolean,
+  fetchPage: (
+    conditions: CodeListConditions,
+  ) => Promise<{ data: { pagination: { total_pages: number } } }>,
+): Promise<CodeListConditions> {
+  const active = current === "all" || !createdActive ? "all" : "active";
+  const conditions = { ...DEFAULT_CODE_CONDITIONS, active } as const;
+  try {
+    const response = await fetchPage(conditions);
+    return {
+      ...conditions,
+      page: Math.max(1, response.data.pagination.total_pages),
+    };
+  } catch {
+    // 登録は成功しているため、件数を確認できなくても登録失敗とは扱わない。
+    return conditions;
+  }
 }
 
 export function StandardCodeMasterPage() {
+  const { params, update } = useUrlQuery();
+  // 基本コードの条件はURLに残し、再読み込みや「戻る」でも保つ。
+  const conditions: CodeListConditions = {
+    query: params.get("q") ?? "",
+    active: activeFilter(params.get("active")),
+    page: queryPage(params.get("page")),
+  };
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [usagePlaces, setUsagePlaces] = useState<StandardCodeUsagePlace[]>([]);
+  const [codeNotice, setCodeNotice] = useState<string | null>(null);
+  const [itemNotice, setItemNotice] = useState<{
+    masterId: number;
+    text: string | null;
+  } | null>(null);
+
+  const loadCodes = useCallback(
+    async (next: CodeListConditions, signal: AbortSignal) => {
+      const { data } = await fetchStandardCodePage(next, signal);
+      if (!signal.aborted) setUsagePlaces(data.usage_places);
+      return { rows: data.standard_masters, pagination: data.pagination };
+    },
+    [],
+  );
+  const codes = usePagedCodes("codes", conditions, loadCodes);
+  const reloadCodes = codes.reload;
+
+  // 選んだコードが一覧から外れたら先頭を選ぶ。
+  const selectedStandardCode =
+    codes.page?.rows.find((code) => code.id === selectedId) ??
+    codes.page?.rows[0] ??
+    null;
+  const masterId = selectedStandardCode?.id ?? null;
+
+  // 選択肢の検索語とページは基本コードごと。検索対象は切り替え後も引き継ぐ。
+  const [itemView, setItemView] = useState<{
+    masterId: number | null;
+    conditions: CodeListConditions;
+  }>({ masterId: null, conditions: DEFAULT_CODE_CONDITIONS });
+  const itemConditions =
+    itemView.masterId === masterId
+      ? itemView.conditions
+      : { ...DEFAULT_CODE_CONDITIONS, active: itemView.conditions.active };
+
+  const loadItems = useCallback(
+    async (next: CodeListConditions, signal: AbortSignal) => {
+      const { data } = await fetchStandardListCodePage(masterId!, next, signal);
+      return { rows: data.standard_list_masters, pagination: data.pagination };
+    },
+    [masterId],
+  );
+  const items = usePagedCodes(
+    masterId === null ? null : String(masterId),
+    itemConditions,
+    loadItems,
+  );
+  const reloadItems = items.reload;
+
+  const changeConditions = useCallback(
+    ({ query, active, page }: CodeListConditions) =>
+      update({
+        q: query,
+        active: active === DEFAULT_CODE_CONDITIONS.active ? null : active,
+        page: page === 1 ? null : page,
+      }),
+    [update],
+  );
+
+  const showCreatedCode = useCallback(
+    async (created: StandardCode) => {
+      const next = await lastPageConditions(
+        conditions.active,
+        created.active,
+        fetchStandardCodePage,
+      );
+      setSelectedId(created.id);
+      setCodeNotice(`${created.display_code} ${created.name}を登録しました。`);
+      changeConditions(next);
+      reloadCodes();
+    },
+    [conditions.active, changeConditions, reloadCodes],
+  );
+
+  const showCreatedItem = useCallback(
+    async (ownerId: number, created: StandardListCode) => {
+      const next = await lastPageConditions(
+        itemConditions.active,
+        created.active,
+        (page) => fetchStandardListCodePage(ownerId, page),
+      );
+      setItemNotice({
+        masterId: ownerId,
+        text: `${created.display_code} ${created.label}を登録しました。`,
+      });
+      setItemView({ masterId: ownerId, conditions: next });
+      reloadItems();
+    },
+    [itemConditions.active, reloadItems],
+  );
+
+  const [standardCodeDialogOpen, setStandardCodeDialogOpen] = useState(false);
+  const [standardCodeDialogMode, setStandardCodeDialogMode] =
+    useState<DialogMode>("create");
+  const [editingStandardCode, setEditingStandardCode] =
+    useState<StandardCode | null>(null);
+  const [standardCodeSubmitError, setStandardCodeSubmitError] = useState<
+    string | null
+  >(null);
   const [codeConflict, setCodeConflict] = useState<{
     latest: StandardCode;
     input: StandardCodeFormValues;
   } | null>(null);
+
+  const [standardListCodeDialogOpen, setStandardListCodeDialogOpen] =
+    useState(false);
+  const [standardListCodeDialogMode, setStandardListCodeDialogMode] =
+    useState<DialogMode>("create");
+  const [editingStandardListCode, setEditingStandardListCode] =
+    useState<StandardListCode | null>(null);
+  const [standardListCodeSubmitError, setStandardListCodeSubmitError] =
+    useState<string | null>(null);
   const [itemConflict, setItemConflict] = useState<{
     latest: StandardListCode;
     input: StandardListCodeFormValues;
   } | null>(null);
-  // 親選択と要求の世代を同時に照合し、古い成功・失敗・loadingを採用しない。
-  const mounted = useRef(true);
-  const selectedId = useRef<number | null>(null);
-  const listRequest = useRef(0);
-  const masterRequest = useRef(0);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      listRequest.current++;
-      masterRequest.current++;
-    };
-  }, []);
-  const [usagePlaces, setUsagePlaces] = useState<StandardCodeUsagePlace[]>([]);
-  const [standardCodes, setStandardCodes] = useState<StandardCode[]>([]);
-  const [standardListCodes, setStandardListCodes] = useState<
-    StandardListCode[]
-  >([]);
 
-  const [selectedStandardCode, setSelectedStandardCode] =
-    useState<StandardCode | null>(null);
-
-  const [standardCodeQuery, setStandardCodeQuery] = useState("");
-  const [standardListCodeQuery, setStandardListCodeQuery] = useState("");
-
-  const [standardCodeActiveFilter, setStandardCodeActiveFilter] =
-    useState<ActiveFilter>("all");
-  const [standardListCodeActiveFilter, setStandardListCodeActiveFilter] =
-    useState<ActiveFilter>("all");
-
-  const [isLoadingStandardCodes, setIsLoadingStandardCodes] = useState(true);
-  const [isLoadingStandardListCodes, setIsLoadingStandardListCodes] =
-    useState(false);
-
-  const [standardCodeError, setStandardCodeError] = useState<string | null>(
-    null,
-  );
-  const [standardListCodeError, setStandardListCodeError] = useState<
-    string | null
-  >(null);
-
-  const selectedStandardCodeId = selectedStandardCode?.id ?? null;
-
-  // 変更点: 基本コードの登録・編集モーダル用state
-  const [standardCodeDialogOpen, setStandardCodeDialogOpen] = useState(false);
-  const [standardCodeDialogMode, setStandardCodeDialogMode] =
-    useState<DialogMode>("create");
-
-  // 変更点: 選択肢コードの登録・編集モーダル用state
-  const [standardListCodeDialogOpen, setStandardListCodeDialogOpen] =
-    useState(false);
-
-  const [standardListCodeDialogMode, setStandardListCodeDialogMode] =
-    useState<DialogMode>("create");
-
-  const [editingStandardListCode, setEditingStandardListCode] =
-    useState<StandardListCode | null>(null);
-
-  const [editingStandardCode, setEditingStandardCode] =
-    useState<StandardCode | null>(null);
-
-  // 変更点: 登録・更新・無効化の送信中状態を共通管理
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const [standardCodeSubmitError, setStandardCodeSubmitError] = useState<
-    string | null
-  >(null);
-
-  const [standardListCodeSubmitError, setStandardListCodeSubmitError] =
-    useState<string | null>(null);
-
-  useEffect(() => {
-    let ignored = false;
-
-    async function loadInitialData() {
-      try {
-        const standardCodeResponse = await fetchStandardCodes();
-
-        if (ignored) return;
-
-        const codes = standardCodeResponse.data.standard_masters;
-        const firstCode = codes[0] ?? null;
-
-        let listCodes: StandardListCode[] = [];
-        let listCodeError: string | null = null;
-
-        if (firstCode) {
-          try {
-            const standardListCodeResponse = await fetchStandardListCodes(
-              firstCode.id,
-            );
-
-            if (ignored) return;
-
-            listCodes = standardListCodeResponse.data.standard_list_masters;
-          } catch (error) {
-            if (ignored) return;
-
-            console.error(error);
-            listCodeError = STANDARD_LIST_CODE_FETCH_ERROR_MESSAGE;
-          }
-        }
-
-        setUsagePlaces(standardCodeResponse.data.usage_places ?? []);
-        setStandardCodes(codes);
-        selectedId.current = firstCode?.id ?? null;
-        setSelectedStandardCode(firstCode);
-        setStandardListCodes(listCodes);
-        setStandardListCodeError(listCodeError);
-      } catch (error) {
-        if (ignored) return;
-
-        console.error(error);
-        setStandardCodeError(STANDARD_CODE_FETCH_ERROR_MESSAGE);
-      } finally {
-        if (ignored) return;
-
-        setIsLoadingStandardCodes(false);
-        setIsLoadingStandardListCodes(false);
-      }
-    }
-
-    void loadInitialData();
-
-    return () => {
-      ignored = true;
-    };
-  }, []);
-
-  const loadStandardListCodes = useCallback(
-    async (standardMasterId: number) => {
-      // 保存開始後に選択が変わった場合、現在の要求世代・loadingへ干渉しない。
-      if (!mounted.current || selectedId.current !== standardMasterId) return;
-      const revision = ++listRequest.current;
-      const current = () =>
-        mounted.current &&
-        revision === listRequest.current &&
-        selectedId.current === standardMasterId;
-      try {
-        const response = await fetchStandardListCodes(standardMasterId);
-        if (!current()) return;
-        setStandardListCodes(response.data.standard_list_masters);
-        setStandardListCodeError(null);
-      } catch (error) {
-        if (!current()) return;
-        console.error(error);
-        setStandardListCodeError(STANDARD_LIST_CODE_FETCH_ERROR_MESSAGE);
-      } finally {
-        if (current()) setIsLoadingStandardListCodes(false);
-      }
-    },
-    [],
-  );
-
-  const handleReloadStandardCodes = useCallback(async () => {
-    const revision = ++masterRequest.current;
-    const current = () => mounted.current && revision === masterRequest.current;
-    setIsLoadingStandardCodes(true);
-    setStandardCodeError(null);
-
-    try {
-      const response = await fetchStandardCodes();
-
-      if (!current()) return;
-      const codes = response.data.standard_masters;
-
-      const nextSelectedStandardCode =
-        codes.find((code) => code.id === selectedId.current) ??
-        codes[0] ??
-        null;
-
-      setUsagePlaces(response.data.usage_places ?? []);
-      setStandardCodes(codes);
-      selectedId.current = nextSelectedStandardCode?.id ?? null;
-      ++listRequest.current;
-      setSelectedStandardCode(nextSelectedStandardCode);
-
-      if (!nextSelectedStandardCode) {
-        setStandardListCodes([]);
-        setStandardListCodeError(null);
-        setIsLoadingStandardListCodes(false);
-        return;
-      }
-
-      setStandardListCodes([]);
-      setStandardListCodeError(null);
-      setIsLoadingStandardListCodes(true);
-
-      await loadStandardListCodes(nextSelectedStandardCode.id);
-    } catch (error) {
-      if (!current()) return;
-      console.error(error);
-      setStandardCodeError(STANDARD_CODE_FETCH_ERROR_MESSAGE);
-    } finally {
-      if (current()) setIsLoadingStandardCodes(false);
-    }
-  }, [loadStandardListCodes]);
-
-  const switchSelectedStandardCode = useCallback(
-    (standardCode: StandardCode | null) => {
-      selectedId.current = standardCode?.id ?? null;
-      ++listRequest.current;
-      setSelectedStandardCode(standardCode);
-      setStandardListCodes([]);
-      setStandardListCodeError(null);
-      setStandardListCodeQuery("");
-
-      if (!standardCode) {
-        setIsLoadingStandardListCodes(false);
-        return;
-      }
-
-      setIsLoadingStandardListCodes(true);
-
-      void loadStandardListCodes(standardCode.id);
-    },
-    [loadStandardListCodes],
-  );
-
-  const syncSelectedStandardCodeWithFilter = useCallback(
-    (nextQuery: string, nextActiveFilter: ActiveFilter) => {
-      const nextFilteredStandardCodes = filterStandardCodes(
-        standardCodes,
-        nextQuery,
-        nextActiveFilter,
-      );
-
-      const selectedCodeExistsInFilteredCodes =
-        selectedStandardCodeId !== null &&
-        nextFilteredStandardCodes.some(
-          (standardCode) => standardCode.id === selectedStandardCodeId,
-        );
-
-      if (selectedCodeExistsInFilteredCodes) return;
-
-      const nextSelectedStandardCode = nextFilteredStandardCodes[0] ?? null;
-
-      switchSelectedStandardCode(nextSelectedStandardCode);
-    },
-    [standardCodes, selectedStandardCodeId, switchSelectedStandardCode],
-  );
-
-  const handleChangeStandardCodeQuery = useCallback(
-    (value: string) => {
-      setStandardCodeQuery(value);
-
-      syncSelectedStandardCodeWithFilter(value, standardCodeActiveFilter);
-    },
-    [standardCodeActiveFilter, syncSelectedStandardCodeWithFilter],
-  );
-
-  const handleChangeStandardCodeActiveFilter = useCallback(
-    (nextActiveFilter: ActiveFilter) => {
-      setStandardCodeActiveFilter(nextActiveFilter);
-
-      syncSelectedStandardCodeWithFilter(standardCodeQuery, nextActiveFilter);
-    },
-    [standardCodeQuery, syncSelectedStandardCodeWithFilter],
-  );
-
-  const handleSelectStandardCode = useCallback(
-    (standardCode: StandardCode) => {
-      if (standardCode.id === selectedStandardCodeId) return;
-
-      switchSelectedStandardCode(standardCode);
-    },
-    [selectedStandardCodeId, switchSelectedStandardCode],
-  );
-
-  // 変更点: asyncに変更
-  // 理由: 登録・編集・無効化後に再取得完了を待てるようにするため
-  const handleReloadStandardListCodes = useCallback(async () => {
-    const currentId = selectedId.current;
-    if (!currentId || !mounted.current) return;
-    setIsLoadingStandardListCodes(true);
-    setStandardListCodeError(null);
-    await loadStandardListCodes(currentId);
-  }, [loadStandardListCodes]);
-
-  // 変更点: ここから下にCRUD用handlerを移動
-  // 理由: handleReloadStandardCodes / handleReloadStandardListCodes を参照するため、
-  // 先に再取得関数を定義してからCRUD handlerを定義する
 
   const openCreateStandardCodeDialog = useCallback(() => {
     setEditingStandardCode(null);
@@ -410,7 +244,8 @@ export function StandardCodeMasterPage() {
 
       try {
         if (standardCodeDialogMode === "create") {
-          await createStandardCode(values);
+          const response = await createStandardCode(values);
+          await showCreatedCode(response.data.standard_master);
         } else {
           if (!editingStandardCode) return;
 
@@ -420,12 +255,12 @@ export function StandardCodeMasterPage() {
             ...values,
             lock_version: editingStandardCode.lock_version,
           });
+          setCodeNotice(hiddenNotice(values.active, conditions.active));
+          reloadCodes();
         }
 
         setStandardCodeDialogOpen(false);
         setEditingStandardCode(null);
-
-        await handleReloadStandardCodes();
       } catch (error) {
         if (error instanceof ApiClientError) {
           if (error.status === 409 && editingStandardCode) {
@@ -457,7 +292,13 @@ export function StandardCodeMasterPage() {
         setIsSubmitting(false);
       }
     },
-    [standardCodeDialogMode, editingStandardCode, handleReloadStandardCodes],
+    [
+      standardCodeDialogMode,
+      editingStandardCode,
+      conditions.active,
+      reloadCodes,
+      showCreatedCode,
+    ],
   );
 
   const handleSubmitStandardListCode = useCallback(
@@ -469,7 +310,14 @@ export function StandardCodeMasterPage() {
 
       try {
         if (standardListCodeDialogMode === "create") {
-          await createStandardListCode(selectedStandardCode.id, values);
+          const response = await createStandardListCode(
+            selectedStandardCode.id,
+            values,
+          );
+          await showCreatedItem(
+            selectedStandardCode.id,
+            response.data.standard_list_master,
+          );
         } else {
           if (!editingStandardListCode) return;
           if (editingStandardListCode.lock_version === undefined)
@@ -478,27 +326,29 @@ export function StandardCodeMasterPage() {
           await updateStandardListCode(
             selectedStandardCode.id,
             editingStandardListCode.id,
-            { ...values, lock_version: editingStandardListCode.lock_version! },
+            { ...values, lock_version: editingStandardListCode.lock_version },
           );
+          setItemNotice({
+            masterId: selectedStandardCode.id,
+            text: hiddenNotice(values.active, itemConditions.active),
+          });
+          reloadItems();
         }
 
         setStandardListCodeDialogOpen(false);
         setEditingStandardListCode(null);
-
-        // 変更点: awaitを付ける
-        // 理由: 保存後の再取得が終わってから送信中状態を解除するため
-        await handleReloadStandardListCodes();
       } catch (error) {
         if (error instanceof ApiClientError) {
           if (error.status === 409 && editingStandardListCode) {
             try {
-              const response = await fetchStandardListCodes(
+              const response = await fetchStandardListCode(
                 selectedStandardCode.id,
+                editingStandardListCode.id,
               );
-              const latest = response.data.standard_list_masters.find(
-                (item) => item.id === editingStandardListCode.id,
-              );
-              if (latest) setItemConflict({ latest, input: values });
+              setItemConflict({
+                latest: response.data.standard_list_master,
+                input: values,
+              });
             } catch {
               setStandardListCodeSubmitError(
                 "競合後の再取得に失敗しました。入力を保持したまま再試行してください。",
@@ -525,278 +375,98 @@ export function StandardCodeMasterPage() {
       selectedStandardCode,
       standardListCodeDialogMode,
       editingStandardListCode,
-      handleReloadStandardListCodes,
+      itemConditions.active,
+      reloadItems,
+      showCreatedItem,
     ],
   );
 
-  const filteredStandardCodes = useMemo(() => {
-    return filterStandardCodes(
-      standardCodes,
-      standardCodeQuery,
-      standardCodeActiveFilter,
-    );
-  }, [standardCodes, standardCodeQuery, standardCodeActiveFilter]);
-
-  const filteredStandardListCodes = useMemo(() => {
-    const query = standardListCodeQuery.trim().toLowerCase();
-
-    return standardListCodes.filter((standardListCode) => {
-      const matchesQuery =
-        query === "" ||
-        standardListCode.display_code.toLowerCase().includes(query) ||
-        standardListCode.label.toLowerCase().includes(query);
-
-      const matchesActive =
-        standardListCodeActiveFilter === "all" ||
-        (standardListCodeActiveFilter === "active" &&
-          standardListCode.active) ||
-        (standardListCodeActiveFilter === "inactive" &&
-          !standardListCode.active);
-
-      return matchesQuery && matchesActive;
-    });
-  }, [standardListCodes, standardListCodeQuery, standardListCodeActiveFilter]);
-
   return (
-    // 変更点: Fragmentで囲む
-    // 理由: 画面本体の外にDialogを並べて配置するため
     <>
       <div className="@container flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">
-        <div className="grid gap-4 grid-cols-1 @4xl:grid-cols-2">
-          <Card data-page-guide="standard-base" className="min-h-160 min-w-0">
-            <CardHeader className="gap-3">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <CardTitle>基本コード</CardTitle>
-                  <CardDescription className="wrap-anywhere">
-                    選択肢コードをまとめる親コードです。
-                  </CardDescription>
-                </div>
-
-                {/* 変更点: 追加ボタンにonClickを接続 */}
-                <PermissionGate resource="masters">
-                  <Button size="sm" onClick={openCreateStandardCodeDialog}>
-                    <Plus className="mr-1 h-4 w-4" />
-                    追加
-                  </Button>
-                </PermissionGate>
-              </div>
-
-              <div className="space-y-2">
-                <Input
-                  value={standardCodeQuery}
-                  onChange={(event) =>
-                    handleChangeStandardCodeQuery(event.target.value)
-                  }
-                  placeholder="コード・名称で検索"
-                />
-
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={
-                      standardCodeActiveFilter === "all" ? "default" : "outline"
-                    }
-                    onClick={() => setStandardCodeActiveFilter("all")}
-                  >
-                    すべて
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={
-                      standardCodeActiveFilter === "active"
-                        ? "default"
-                        : "outline"
-                    }
-                    onClick={() =>
-                      handleChangeStandardCodeActiveFilter("active")
-                    }
-                  >
-                    有効
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={
-                      standardCodeActiveFilter === "inactive"
-                        ? "default"
-                        : "outline"
-                    }
-                    onClick={() =>
-                      handleChangeStandardCodeActiveFilter("inactive")
-                    }
-                  >
-                    無効
-                  </Button>
-                </div>
-              </div>
-            </CardHeader>
-
-            <Separator />
-
-            <CardContent className="p-0">
-              {isLoadingStandardCodes ? (
-                <div className="space-y-3 p-4">
-                  <Skeleton className="h-16 w-full" />
-                  <Skeleton className="h-16 w-full" />
-                  <Skeleton className="h-16 w-full" />
-                </div>
-              ) : standardCodeError ? (
-                <div className="space-y-3 p-4">
-                  <p className="text-destructive text-sm">
-                    {standardCodeError}
-                  </p>
-
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void handleReloadStandardCodes()}
-                  >
-                    <RefreshCw className="mr-1 h-4 w-4" />
-                    再取得
-                  </Button>
-                </div>
-              ) : (
-                <StandardCodeList
-                  standardCodes={filteredStandardCodes}
-                  selectedStandardCode={selectedStandardCode}
-                  onSelect={handleSelectStandardCode}
-                  // 変更点: 編集ボタン用handlerを渡す
-                  onEdit={openEditStandardCodeDialog}
-                />
-              )}
-            </CardContent>
-          </Card>
-
-          <Card
-            data-page-guide="standard-options"
-            className="min-h-160 min-w-0"
+        <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-2">
+          <CodeListPanel
+            title="基本コード"
+            description="選択肢コードをまとめる親コードです。"
+            guideTarget="standard-base"
+            addButton={
+              <PermissionGate resource="masters">
+                <Button size="sm" onClick={openCreateStandardCodeDialog}>
+                  <Plus className="mr-1 h-4 w-4" />
+                  追加
+                </Button>
+              </PermissionGate>
+            }
+            conditions={conditions}
+            onConditionsChange={(next) => {
+              setCodeNotice(null);
+              changeConditions(next);
+            }}
+            notice={codeNotice}
+            pagination={codes.page?.pagination ?? null}
+            isLoading={codes.isLoading}
+            errorMessage={
+              codes.hasError ? "基本コード一覧の取得に失敗しました。" : null
+            }
+            onReload={reloadCodes}
           >
-            <CardHeader className="gap-3">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <CardTitle>選択肢コード</CardTitle>
-                  <CardDescription className="wrap-anywhere">
-                    {selectedStandardCode
-                      ? `${selectedStandardCode.name} に紐づく選択肢を管理します。`
-                      : "一覧から基本コードを選択してください。"}
-                  </CardDescription>
-                </div>
+            <StandardCodeList
+              standardCodes={codes.page?.rows ?? []}
+              selectedStandardCode={selectedStandardCode}
+              onSelect={(code) => setSelectedId(code.id)}
+              onEdit={openEditStandardCodeDialog}
+            />
+          </CodeListPanel>
 
-                {/* 変更点: 選択肢コード追加ボタンにonClickを接続 */}
-                <PermissionGate resource="masters">
-                  <Button
-                    size="sm"
-                    disabled={!selectedStandardCode}
-                    onClick={openCreateStandardListCodeDialog}
-                  >
-                    <Plus className="mr-1 h-4 w-4" />
-                    追加
-                  </Button>
-                </PermissionGate>
-              </div>
-
-              <div className="space-y-2">
-                <Input
-                  value={standardListCodeQuery}
-                  onChange={(event) =>
-                    setStandardListCodeQuery(event.target.value)
-                  }
-                  placeholder="コード・名称で検索"
+          <CodeListPanel
+            // 基本コードを切り替えたら、入力途中の検索語も持ち越さない。
+            key={masterId}
+            title="選択肢コード"
+            description={
+              selectedStandardCode
+                ? `${selectedStandardCode.name} に紐づく選択肢を管理します。`
+                : "一覧から基本コードを選択してください。"
+            }
+            guideTarget="standard-options"
+            addButton={
+              <PermissionGate resource="masters">
+                <Button
+                  size="sm"
                   disabled={!selectedStandardCode}
-                />
-
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={
-                      standardListCodeActiveFilter === "all"
-                        ? "default"
-                        : "outline"
-                    }
-                    disabled={!selectedStandardCode}
-                    onClick={() => setStandardListCodeActiveFilter("all")}
-                  >
-                    すべて
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={
-                      standardListCodeActiveFilter === "active"
-                        ? "default"
-                        : "outline"
-                    }
-                    disabled={!selectedStandardCode}
-                    onClick={() => setStandardListCodeActiveFilter("active")}
-                  >
-                    有効
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={
-                      standardListCodeActiveFilter === "inactive"
-                        ? "default"
-                        : "outline"
-                    }
-                    disabled={!selectedStandardCode}
-                    onClick={() => setStandardListCodeActiveFilter("inactive")}
-                  >
-                    無効
-                  </Button>
-                </div>
-              </div>
-            </CardHeader>
-
-            <Separator />
-
-            <CardContent className="p-0">
-              {!selectedStandardCode ? (
-                <div className="flex min-h-90 items-center justify-center p-6">
-                  <p className="text-muted-foreground text-sm">
-                    基本コードを選択すると、紐づく選択肢コードが表示されます。
-                  </p>
-                </div>
-              ) : isLoadingStandardListCodes ? (
-                <div className="space-y-3 p-4">
-                  <Skeleton className="h-10 w-full" />
-                  <Skeleton className="h-10 w-full" />
-                  <Skeleton className="h-10 w-full" />
-                </div>
-              ) : standardListCodeError ? (
-                <div className="space-y-3 p-4">
-                  <p className="text-destructive text-sm">
-                    {standardListCodeError}
-                  </p>
-
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void handleReloadStandardListCodes()}
-                  >
-                    <RefreshCw className="mr-1 h-4 w-4" />
-                    再取得
-                  </Button>
-                </div>
-              ) : (
-                <StandardListCodeList
-                  standardListCodes={filteredStandardListCodes}
-                  // 変更点: 編集ボタン用handlerを渡す
-                  onEdit={openEditStandardListCodeDialog}
-                />
-              )}
-            </CardContent>
-          </Card>
+                  onClick={openCreateStandardListCodeDialog}
+                >
+                  <Plus className="mr-1 h-4 w-4" />
+                  追加
+                </Button>
+              </PermissionGate>
+            }
+            conditions={itemConditions}
+            onConditionsChange={(next) => {
+              setItemNotice(null);
+              setItemView({ masterId, conditions: next });
+            }}
+            unavailableMessage={
+              selectedStandardCode
+                ? undefined
+                : "基本コードを選択すると、紐づく選択肢コードが表示されます。"
+            }
+            notice={itemNotice?.masterId === masterId ? itemNotice.text : null}
+            pagination={items.page?.pagination ?? null}
+            isLoading={items.isLoading}
+            errorMessage={
+              items.hasError ? "選択肢コード一覧の取得に失敗しました。" : null
+            }
+            onReload={reloadItems}
+          >
+            <StandardListCodeList
+              standardListCodes={items.page?.rows ?? []}
+              onEdit={openEditStandardListCodeDialog}
+            />
+          </CodeListPanel>
         </div>
       </div>
 
-      {/* 変更点: 基本コードの登録・編集Dialogを接続 */}
+      {/* 基本コードの登録・編集Dialogを接続 */}
       <PermissionGate resource="masters">
         <StandardCodeFormDialog
           open={standardCodeDialogOpen}
@@ -830,7 +500,7 @@ export function StandardCodeMasterPage() {
         />
       </PermissionGate>
 
-      {/* 変更点: 選択肢コードの登録・編集Dialogを接続 */}
+      {/* 選択肢コードの登録・編集Dialogを接続 */}
       <PermissionGate resource="masters">
         <StandardListCodeFormDialog
           open={standardListCodeDialogOpen}

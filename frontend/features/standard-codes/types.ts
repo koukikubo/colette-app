@@ -1,3 +1,5 @@
+import type { Pagination } from "@/lib/api/pagination";
+
 export type StandardListCode = {
   // T/C等の読み取り専用の業務コード。追加の希望条件などでは未設定。
   code?: string | null;
@@ -58,3 +60,23 @@ export type StandardListCodeUpdateValues =
     lock_version: number;
     display_color?: string | null;
   };
+
+export type CodeActiveFilter = "active" | "inactive" | "all";
+
+// 管理画面の一覧の検索条件。
+export type CodeListConditions = {
+  query: string;
+  active: CodeActiveFilter;
+  page: number;
+};
+
+export const DEFAULT_CODE_CONDITIONS: CodeListConditions = {
+  query: "",
+  active: "active",
+  page: 1,
+};
+
+export type CodePage<T> = {
+  rows: T[];
+  pagination: Pagination;
+};

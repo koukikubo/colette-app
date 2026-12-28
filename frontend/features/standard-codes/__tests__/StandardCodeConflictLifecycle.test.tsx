@@ -4,16 +4,34 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api/api-client";
 import { StandardCodeMasterPage } from "../components/management/StandardCodeMasterPage";
+import type { CodeListConditions } from "../types";
+import { pageResponse } from "./paged-codes";
+
 const api = vi.hoisted(() => ({
   codes: vi.fn(),
   code: vi.fn(),
+  item: vi.fn(),
   items: vi.fn(),
   update: vi.fn(),
 }));
 vi.mock("@/features/standard-codes/api/standard-code-api", () => ({
-  fetchStandardCodes: api.codes,
+  fetchStandardCodePage: async (conditions: CodeListConditions) =>
+    pageResponse(
+      "standard_masters",
+      (await api.codes()).data.standard_masters,
+      conditions,
+    ),
   fetchStandardCode: api.code,
-  fetchStandardListCodes: api.items,
+  fetchStandardListCodePage: async (
+    id: number,
+    conditions: CodeListConditions,
+  ) =>
+    pageResponse(
+      "standard_list_masters",
+      (await api.items(id)).data.standard_list_masters,
+      conditions,
+    ),
+  fetchStandardListCode: api.item,
   updateStandardCode: api.update,
   updateStandardListCode: api.update,
   createStandardCode: vi.fn(),
@@ -46,7 +64,10 @@ it.each([0, 1])(
       data: { standard_masters: [code], usage_places: [] },
     });
     api.items.mockResolvedValue({
-      data: { standard_list_masters: [{ ...item, lock_version: 1 }] },
+      data: { standard_list_masters: [item] },
+    });
+    api.item.mockResolvedValue({
+      data: { standard_list_master: { ...item, lock_version: 1 } },
     });
     api.code.mockResolvedValue({
       data: {
