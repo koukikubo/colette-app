@@ -38,7 +38,9 @@ it("算出不能とRF未計算を示し、期間変更でグラフと表の実�
   mocks.read.mockReturnValue({ loading: false, error: "", data: analytics });
   const user = userEvent.setup();
   renderWithOwner(<DashboardAnalyticsPanel reload={0} />);
-  expect(screen.getByText("算出できません")).toBeInTheDocument();
+  expect(
+    screen.getByText("今月の来店がまだないため算出できません"),
+  ).toBeInTheDocument();
   expect(
     screen.getByText(/適用済みのRF計算結果がありません/),
   ).toBeInTheDocument();

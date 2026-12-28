@@ -71,7 +71,9 @@ it("片方の取得が応答待ちでも手動再試行でき、中断した旧�
   expect(retry).toBeEnabled();
   mocks.api.mockImplementation(success);
   fireEvent.click(retry);
-  expect(await screen.findByText("算出できません")).toBeInTheDocument();
+  expect(
+    await screen.findByText("今月の来店がまだないため算出できません"),
+  ).toBeInTheDocument();
   await waitFor(() => expect(mocks.api).toHaveBeenCalledTimes(4));
   await act(async () =>
     resolveOld({
@@ -90,7 +92,9 @@ it.each(["owner", "operator", "viewer"] as const)(
   async (role) => {
     mocks.api.mockImplementation(success);
     renderWithRole(<DashboardPage />, role);
-    expect(await screen.findByText("算出できません")).toBeInTheDocument();
+    expect(
+      await screen.findByText("今月の来店がまだないため算出できません"),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(/適用済みのRF計算結果がありません/),
     ).toBeInTheDocument();
