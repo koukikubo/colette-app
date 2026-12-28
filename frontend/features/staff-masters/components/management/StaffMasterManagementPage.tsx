@@ -90,7 +90,7 @@ export function StaffMasterManagementPage() {
 
   if (errorMessage) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-6 p-4 sm:p-6">
         <Card>
           <CardContent className="flex min-h-48 flex-col items-center justify-center gap-4">
             <AlertCircleIcon
@@ -151,7 +151,7 @@ export function StaffMasterManagementPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <div
         data-page-guide="staff-controls"
         className="flex flex-wrap items-center justify-end gap-2"
@@ -260,7 +260,7 @@ function EmptyState({ listMode }: { listMode: ListMode }) {
 
 function StaffMasterPageSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <div className="space-y-2">
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-4 w-80 max-w-full" />
