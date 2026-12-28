@@ -713,7 +713,7 @@ describe("CustomerListPageClient", () => {
     mocks.createCustomer.mockResolvedValue({
       status: "success",
       data: {
-        customer: {},
+        customer: { id: 1 },
       },
     });
 
@@ -762,30 +762,33 @@ describe("CustomerListPageClient", () => {
     );
 
     await waitFor(() => {
-      expect(mocks.createCustomer).toHaveBeenCalledWith({
-        customer: {
-          customer_kind: "individual",
-          customer_rank_id: null,
-          name: "山田 太郎",
-          kana: "ヤマダ タロウ",
-          postal_code: null,
-          address: null,
-          phone_number: null,
-          email: null,
-          birthday: null,
-          company_name: null,
-          company_name_kana: null,
-          company_postal_code: null,
-          company_address: null,
-          company_phone_number: null,
-          company_email: null,
-          memo: null,
+      expect(mocks.createCustomer).toHaveBeenCalledWith(
+        {
+          customer: {
+            customer_kind: "individual",
+            customer_rank_id: null,
+            name: "山田 太郎",
+            kana: "ヤマダ タロウ",
+            postal_code: null,
+            address: null,
+            phone_number: null,
+            email: null,
+            birthday: null,
+            company_name: null,
+            company_name_kana: null,
+            company_postal_code: null,
+            company_address: null,
+            company_phone_number: null,
+            company_email: null,
+            memo: null,
+          },
         },
-      });
+        expect.any(String),
+      );
     });
 
     // 初期表示と登録後の再取得
-    expect(mocks.fetchCustomers).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(mocks.fetchCustomers).toHaveBeenCalledTimes(2));
   });
 
   it("顧客の登録に失敗すると、エラーを表示する", async () => {
@@ -845,7 +848,9 @@ describe("CustomerListPageClient", () => {
     );
 
     expect(
-      await screen.findByText("顧客の登録中に予期しないエラーが発生しました。"),
+      await screen.findByText(
+        "登録結果を確認できません。同じ内容で再試行してください。入力と送信キーは保持しています。",
+      ),
     ).toBeInTheDocument();
 
     expect(mocks.fetchCustomers).toHaveBeenCalledTimes(1);

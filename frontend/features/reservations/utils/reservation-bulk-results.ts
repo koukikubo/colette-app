@@ -104,8 +104,10 @@ export async function executeBulkResults(
       // 保存済みキー照合後の版競合だけは未保存が確定する。認証・CSRF拒否とは分ける。
       const definitiveConflict =
         error instanceof ApiClientError &&
-        error.status === 409 &&
-        error.code === "reservation_result_conflict";
+        ((error.status === 409 &&
+          error.code === "reservation_result_conflict") ||
+          (error.status === 422 &&
+            error.code === "reservation_result_rejected"));
       const ambiguous =
         (wasUncertain && !definitiveConflict) ||
         !(error instanceof ApiClientError) ||

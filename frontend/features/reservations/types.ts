@@ -193,6 +193,7 @@ export type ReservationListState = "active" | "canceled" | "pending_checkout";
 
 // 予約一覧APIへ渡す検索条件
 export type ReservationListParams = {
+  view?: "timeline";
   date?: string;
   state?: ReservationListState;
   page?: number;
@@ -201,6 +202,7 @@ export type ReservationListParams = {
 
 // 予約一覧APIのdata部分
 export type ReservationListData = {
+  summary?: { canceled_count: number };
   reservations: Reservation[];
   pagination?: import("@/lib/api/pagination").Pagination;
 };

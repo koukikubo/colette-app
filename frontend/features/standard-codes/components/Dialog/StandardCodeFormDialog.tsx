@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type ReactNode, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +32,7 @@ type StandardCodeFormDialogProps = {
   usagePlaces?: StandardCodeUsagePlace[];
   isSubmitting?: boolean;
   errorMessage: string | null;
+  conflict?: ReactNode;
   onOpenChange: (open: boolean) => void;
   onSubmit: (values: StandardCodeFormValues) => void | Promise<void>;
 };
@@ -41,6 +42,7 @@ type StandardCodeFormContentProps = {
   standardCode?: StandardCode | null;
   usagePlaces?: StandardCodeUsagePlace[];
   errorMessage: string | null;
+  conflict?: ReactNode;
   isSubmitting: boolean;
   onSubmit: (values: StandardCodeFormValues) => void | Promise<void>;
 };
@@ -83,6 +85,7 @@ function StandardCodeFormContent({
   usagePlaces = [],
   isSubmitting,
   errorMessage,
+  conflict,
   onSubmit,
 }: StandardCodeFormContentProps) {
   const [values, setValues] = useState<StandardCodeFormValues>(() =>
@@ -135,13 +138,14 @@ function StandardCodeFormContent({
           </p>
         )}
 
+        {conflict}
         <div className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="standard-code-name">名称</Label>
             <Input
               id="standard-code-name"
               value={values.name}
-              disabled={isSubmitting}
+              disabled={isSubmitting || !!conflict}
               onChange={(event) =>
                 setValues((current) => ({
                   ...current,
@@ -157,7 +161,7 @@ function StandardCodeFormContent({
             <Textarea
               id="standard-code-description"
               value={values.description ?? ""}
-              disabled={isSubmitting}
+              disabled={isSubmitting || !!conflict}
               onChange={(event) =>
                 setValues((current) => ({
                   ...current,
@@ -213,7 +217,7 @@ function StandardCodeFormContent({
                 id="standard-code-customer-mode"
                 className="w-full rounded-md border bg-background p-2 text-sm"
                 value={values.input_type}
-                disabled={isSubmitting}
+                disabled={isSubmitting || !!conflict}
                 onChange={(event) =>
                   setValues((current) => ({
                     ...current,
@@ -230,7 +234,7 @@ function StandardCodeFormContent({
                 maxLength={50}
                 placeholder="嗜好・好み、連絡・会員など"
                 value={values.input_group ?? ""}
-                disabled={isSubmitting}
+                disabled={isSubmitting || !!conflict}
                 onChange={(event) =>
                   setValues((current) => ({
                     ...current,
@@ -261,7 +265,7 @@ function StandardCodeFormContent({
             <Switch
               id="standard-code-active"
               checked={values.active}
-              disabled={isSubmitting}
+              disabled={isSubmitting || !!conflict}
               onCheckedChange={(checked) =>
                 setValues((current) => ({
                   ...current,
@@ -273,7 +277,7 @@ function StandardCodeFormContent({
         </div>
 
         <DialogFooter>
-          <Button type="submit" disabled={isSubmitting}>
+          <Button type="submit" disabled={isSubmitting || !!conflict}>
             {isSubmitting ? "保存中..." : isEditMode ? "更新" : "登録"}
           </Button>
         </DialogFooter>
@@ -305,6 +309,7 @@ export function StandardCodeFormDialog({
   usagePlaces,
   isSubmitting = false,
   errorMessage,
+  conflict,
   onOpenChange,
   onSubmit,
 }: StandardCodeFormDialogProps) {
@@ -319,6 +324,7 @@ export function StandardCodeFormDialog({
             usagePlaces={usagePlaces}
             isSubmitting={isSubmitting}
             errorMessage={errorMessage}
+            conflict={conflict}
             onSubmit={onSubmit}
           />
         </DialogContent>

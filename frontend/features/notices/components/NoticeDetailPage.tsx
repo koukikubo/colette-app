@@ -23,13 +23,19 @@ import type { NoticeDetail, NoticeHistory } from "../types";
 // 変更履歴はページ単位で取得し、件数が増えても過去の訂正を確認できる。
 function History({ id }: { id: number }) {
   const [page, setPage] = useState(1);
-  const { data, error, loading } = useApiRead<NoticeHistory>(
-    `/api/v1/notices/${id}/history?page=${page}`,
-  );
+  const { data, error, loading, errorStatus, retry } =
+    useApiRead<NoticeHistory>(`/api/v1/notices/${id}/history?page=${page}`);
   return loading ? (
     <p role="status">履歴を取得中です。</p>
   ) : error ? (
-    <p role="alert">{error}</p>
+    <div className="space-y-3">
+      <p role="alert">{error}</p>
+      {![401, 403, 404].includes(errorStatus ?? 0) && (
+        <Button type="button" variant="outline" onClick={retry}>
+          履歴を再取得
+        </Button>
+      )}
+    </div>
   ) : (
     <div className="space-y-3">
       <ul className="space-y-3">

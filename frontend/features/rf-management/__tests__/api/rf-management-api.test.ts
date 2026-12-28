@@ -82,6 +82,7 @@ describe("RF管理API", () => {
 
     expect(mockedApiFetch).toHaveBeenCalledWith("/api/v1/rf_calculation_runs", {
       method: "POST",
+      headers: { "Idempotency-Key": expect.any(String) },
       body: {
         rf_calculation: {
           rf_rule_set_id: 3,

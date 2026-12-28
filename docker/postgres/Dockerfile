@@ -1,5 +1,5 @@
-# CVE-2026-97054修正版のGoでgosuを再ビルドする。Go開発環境は最終イメージに含めない。
-FROM --platform=$BUILDPLATFORM golang:1.27.4 AS gosu-build
+# 標準ライブラリの脆弱性を修正したGoでgosuを再ビルドする。Go開発環境は最終イメージに含めない。
+FROM --platform=$BUILDPLATFORM golang:1.27.5 AS gosu-build
 
 ARG TARGETOS
 ARG TARGETARCH
