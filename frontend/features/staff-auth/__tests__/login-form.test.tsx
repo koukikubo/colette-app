@@ -144,4 +144,23 @@ describe("LoginForm", () => {
     expect(mocks.refreshCurrentStaff).not.toHaveBeenCalled();
     expect(mocks.replace).not.toHaveBeenCalled();
   });
+
+  it("同じ名前の担当者だけ、コードを添えて区別する", async () => {
+    const user = userEvent.setup();
+    render(
+      <LoginForm
+        staffOptions={[
+          { id: 1, code: "00001", name: "店主" },
+          { id: 2, code: "00002", name: "山田 花子" },
+          { id: 3, code: "00003", name: "山田 花子" },
+        ]}
+      />,
+    );
+    await user.click(screen.getByRole("combobox", { name: "担当者" }));
+    expect(
+      (await screen.findAllByRole("option")).map(
+        (option) => option.textContent,
+      ),
+    ).toEqual(["店主", "山田 花子（00002）", "山田 花子（00003）"]);
+  });
 });
