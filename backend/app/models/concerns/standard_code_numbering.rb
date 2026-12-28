@@ -19,11 +19,8 @@ module StandardCodeNumbering
 
       if keyword.present?
         pattern = "%#{sanitize_sql_like(keyword)}%"
-        number = "LPAD(#{table_name}.id::text, #{NUMBER_DIGITS}, '0')"
-        result = result.where(
-          "#{table_name}.#{search_name_column} ILIKE :q OR #{table_name}.description ILIKE :q OR #{number} LIKE :q",
-          q: pattern
-        )
+        columns = [ arel_table[search_name_column], arel_table[:description], number_expression ]
+        result = result.where(columns.map { |column| column.matches(pattern) }.reduce(:or))
       end
 
       case active
@@ -31,6 +28,14 @@ module StandardCodeNumbering
       when "false", false then result.where(active: false)
       else result
       end
+    end
+
+    private
+
+    # 画面に表示する5桁の番号。display_codeと同じ形にする。
+    def number_expression
+      id_text = Arel::Nodes::NamedFunction.new("CAST", [ arel_table[:id].as("text") ])
+      Arel::Nodes::NamedFunction.new("LPAD", [ id_text, Arel.sql(NUMBER_DIGITS.to_s), Arel::Nodes.build_quoted("0") ])
     end
   end
 
