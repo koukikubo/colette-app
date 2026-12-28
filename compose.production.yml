@@ -5,6 +5,8 @@ services:
     build: ./frontend
     environment:
       RAILS_API_URL: http://backend:3000
+      PUBLIC_BOOKING_ORIGIN: ${PUBLIC_BOOKING_ORIGIN:-}
+      PUBLIC_BOOKING_PROXY_SECRET: ${PUBLIC_BOOKING_PROXY_SECRET:-}
     ports:
       - "127.0.0.1:3000:3000"
     restart: unless-stopped
@@ -20,6 +22,8 @@ services:
       QUEUE_DATABASE_URL: ${QUEUE_DATABASE_URL:?required}
       CABLE_DATABASE_URL: ${CABLE_DATABASE_URL:?required}
       RAILS_ASSUME_SSL: "true"
+      PUBLIC_BOOKING_RULES: ${PUBLIC_BOOKING_RULES:-}
+      PUBLIC_BOOKING_PROXY_SECRET: ${PUBLIC_BOOKING_PROXY_SECRET:-}
       RAILS_ALLOWED_HOSTS: ${RAILS_ALLOWED_HOSTS:-localhost,backend}
     healthcheck:
       test:

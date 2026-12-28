@@ -38,6 +38,12 @@ standard_master_seeds = [
         position: 5
       },
       {
+        code: "website",
+        label: "公式HP",
+        description: "公式サイトからのWeb予約",
+        position: 6
+      },
+      {
         code: "other",
         label: "その他",
         description: "上記以外の予約経路",
@@ -240,7 +246,7 @@ standard_master_seeds.each do |master_seed|
   )
 
   item_codes = master_seed[:items].pluck(:code)
-  seed_positions = master_seed[:items].pluck(:position)
+  seed_positions = master_seed[:items].reject { |item| item[:code] == "website" }.pluck(:position)
 
   obsolete_items =
     standard_master.standard_list_masters.where.not(code: item_codes)
@@ -261,6 +267,15 @@ standard_master_seeds.each do |master_seed|
   obsolete_items.update_all(active: false)
 
   master_seed[:items].each do |item_seed|
+    if item_seed[:code] == "website"
+      unless standard_master.standard_list_masters.exists?(code: "website")
+        standard_master.standard_list_masters.create!(
+          **item_seed.except(:position), position: standard_master.standard_list_masters.maximum(:position).to_i + 1, active: true
+        )
+      end
+      next
+    end
+
     standard_list_master =
       standard_master
         .standard_list_masters
