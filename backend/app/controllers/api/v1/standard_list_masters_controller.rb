@@ -1,4 +1,6 @@
 class Api::V1::StandardListMastersController < Api::V1::BaseController
+  include ApiPagination
+
   before_action :require_owner!,
                 only: %i[
                   create
@@ -8,9 +10,13 @@ class Api::V1::StandardListMastersController < Api::V1::BaseController
   before_action :set_standard_master
 
   def index
+    items = @standard_master.standard_list_masters.search(query: params[:query], active: params[:active])
+    # pageを指定した管理画面だけを20件ずつ返し、指定なしは従来どおり全件を返す。
+    return render_page(items) if params.key?(:page)
+
     render_success(
       data: {
-        standard_list_masters: @standard_master.standard_list_masters.ordered.map do |item|
+        standard_list_masters: items.ordered.map do |item|
           Api::V1::StandardListMasterSerializer.new(item).as_json
         end
       }
@@ -69,6 +75,19 @@ class Api::V1::StandardListMastersController < Api::V1::BaseController
   end
 
   private
+
+  def render_page(relation)
+    pagination = pagination_params
+    return unless pagination
+
+    result = paginate(relation.by_number, **pagination)
+    render_success(
+      data: {
+        standard_list_masters: Api::V1::StandardListMasterSerializer.collection(result[:records]),
+        pagination: result[:metadata]
+      }
+    )
+  end
 
   # 読み込んだ版を必須にし、設定ロックとは別に古い画面からの上書きを拒否する。
   def required_lock_version
