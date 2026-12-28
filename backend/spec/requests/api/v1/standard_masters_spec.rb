@@ -282,6 +282,7 @@ RSpec.describe "Api::V1::StandardMasters", type: :request do
       patch "/api/v1/standard_masters/#{standard_master.id}",
             params: {
               standard_master: {
+            lock_version: standard_master.lock_version,
                 name: "変更後",
                 description: "変更後の説明",
                 active: true
@@ -304,6 +305,7 @@ RSpec.describe "Api::V1::StandardMasters", type: :request do
       patch "/api/v1/standard_masters/#{standard_master.id}",
             params: {
               standard_master: {
+            lock_version: standard_master.lock_version,
                 name: standard_master.name,
                 description: standard_master.description,
                 active: false
@@ -320,6 +322,7 @@ RSpec.describe "Api::V1::StandardMasters", type: :request do
       patch "/api/v1/standard_masters/#{standard_master.id}",
             params: {
               standard_master: {
+            lock_version: standard_master.lock_version,
                 name: "",
                 description: standard_master.description,
                 active: standard_master.active
@@ -336,6 +339,7 @@ RSpec.describe "Api::V1::StandardMasters", type: :request do
       patch "/api/v1/standard_masters/999999",
             params: {
               standard_master: {
+            lock_version: standard_master.lock_version,
                 name: "存在しない",
                 description: nil,
                 active: true

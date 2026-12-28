@@ -1,6 +1,8 @@
 "use client";
 
+import { useMutationDraftGuard } from "@/hooks/useMutationDraftGuard";
 import { NavigationLink } from "@/components/common/navigation-link";
+import { usePathname } from "next/navigation";
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -27,8 +29,28 @@ import {
   type BulkResultItem,
 } from "../../../utils/reservation-bulk-results";
 
+// 背景として保持される一覧はモーダルの履歴を所有しない。選択・再送状態は親に残す。
+// 一覧へ戻ると保護だけを新しく取り付け、同じ日付でも再選択・結果不明を保護する。
+function PendingCheckoutProtection({
+  targetDate,
+  dirty,
+  pending,
+}: {
+  targetDate: string;
+  dirty: boolean;
+  pending: boolean;
+}) {
+  const guard = useMutationDraftGuard(dirty, pending, {
+    cleanupWhenSettled: true,
+    cleanupBeforeNavigation: true,
+    retainedScopeKey: targetDate,
+  });
+  return guard.message ? <p role="alert">{guard.message}</p> : null;
+}
+
 // 通常表示は表示日だけ。全期間は利用者が明示的に選択し、保存前に対象を確認する。
 export function PendingCheckoutList({ targetDate }: { targetDate: string }) {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [viewDate, setViewDate] = useState(targetDate);
@@ -179,6 +201,13 @@ export function PendingCheckoutList({ targetDate }: { targetDate: string }) {
       data-page-guide="reservation-pending"
       className="rounded-lg bg-amber-50 p-3 dark:bg-amber-950/30"
     >
+      {pathname === "/reservations" && (
+        <PendingCheckoutProtection
+          targetDate={targetDate}
+          dirty={selected.length > 0 || batch.length > 0}
+          pending={busy || uncertain || (started && retryable)}
+        />
+      )}
       <Button
         variant="ghost"
         aria-expanded={open}

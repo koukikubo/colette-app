@@ -1,0 +1,56 @@
+import { expect, test } from "@playwright/test";
+import { loginOwner } from "./support/login";
+
+test("基本コードをA→B→Aと選び直しても遅いBの応答を表示しない", async ({
+  page,
+}) => {
+  await loginOwner(page);
+  const response = await page.request.get("/api/v1/standard_masters");
+  expect(response.status()).toBe(200);
+  const [a, b] = (await response.json()).data.standard_masters.filter(
+    (row: { items: unknown[] }) => row.items.length > 0,
+  );
+  expect(a).toBeTruthy();
+  expect(b).toBeTruthy();
+  await page.goto("/standard-codes");
+  await page.getByText(a.name, { exact: true }).click();
+  await expect(
+    page.getByText(`${a.name} に紐づく選択肢を管理します。`, { exact: true }),
+  ).toBeVisible();
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let arrived!: () => void;
+  const requested = new Promise<void>((resolve) => {
+    arrived = resolve;
+  });
+  const marker = "遅延した別カテゴリの選択肢";
+  await page.route(
+    `**/api/v1/standard_masters/${b.id}/items`,
+    async (route) => {
+      const actual = await route.fetch();
+      const json = await actual.json();
+      json.data.standard_list_masters[0].label = marker;
+      arrived();
+      await hold;
+      await route.fulfill({ response: actual, json });
+    },
+  );
+  await page.getByText(b.name, { exact: true }).click();
+  await requested;
+  await page.getByText(a.name, { exact: true }).click();
+  await expect(
+    page.getByText(a.items[0].label, { exact: true }).first(),
+  ).toBeVisible();
+  const delivered = page.waitForResponse(
+    (r) =>
+      new URL(r.url()).pathname === `/api/v1/standard_masters/${b.id}/items`,
+  );
+  release();
+  await delivered;
+  await expect(page.getByText(marker, { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByText(`${a.name} に紐づく選択肢を管理します。`, { exact: true }),
+  ).toBeVisible();
+});

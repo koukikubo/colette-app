@@ -101,3 +101,19 @@ it("再認証後に401で失敗した選択肢を回復し、取得済みなら�
   });
   expect(mocks.fetchStandardCodes).toHaveBeenCalledTimes(2);
 });
+
+it("通常通信失敗はGETだけを手動再試行できる", async () => {
+  mocks.fetchStandardCodes
+    .mockReset()
+    .mockRejectedValueOnce(new ApiClientError("一時障害", 502))
+    .mockResolvedValue({ data: { standard_masters: [] } });
+  mocks.fetchRestaurantMasters
+    .mockReset()
+    .mockResolvedValue({ data: { restaurant_masters: [] } });
+  const view = renderHook(() => useReservationFormOptions());
+  await waitFor(() => expect(view.result.current.errorStatus).toBe(502));
+  act(() => view.result.current.retry());
+  await waitFor(() => expect(view.result.current.hasLoaded).toBe(true));
+  expect(view.result.current.errorMessage).toBeNull();
+  expect(mocks.fetchStandardCodes).toHaveBeenCalledTimes(2);
+});

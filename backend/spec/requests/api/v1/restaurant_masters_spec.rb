@@ -475,7 +475,7 @@ RSpec.describe "Api::V1::RestaurantMasters", type: :request do
         .to eq("error")
     end
 
-    it "存在しない席種の場合は404を返す" do
+    it "存在しない席種の場合は修正可能な422を返す" do
       invalid_params =
         valid_params.deep_merge(
           restaurant_master: {
@@ -493,7 +493,7 @@ RSpec.describe "Api::V1::RestaurantMasters", type: :request do
       end.not_to change(RestaurantMaster, :count)
 
       expect(response)
-        .to have_http_status(:not_found)
+        .to have_http_status(:unprocessable_content)
 
       expect(response_body["status"])
         .to eq("error")
@@ -537,7 +537,7 @@ RSpec.describe "Api::V1::RestaurantMasters", type: :request do
       end.not_to change(RestaurantMaster, :count)
 
       expect(response)
-        .to have_http_status(:not_found)
+        .to have_http_status(:unprocessable_content)
     end
 
     it "無効な席種は使用できない" do
@@ -602,7 +602,7 @@ RSpec.describe "Api::V1::RestaurantMasters", type: :request do
       end.not_to change(RestaurantMaster, :count)
 
       expect(response)
-        .to have_http_status(:not_found)
+        .to have_http_status(:unprocessable_content)
     end
 
     it "不正な属性の場合は登録せず422を返す" do

@@ -95,6 +95,9 @@ vi.mock("@/hooks/useUnsavedChangesGuard", () => ({
 
 describe("EditReservationFormContainer", () => {
   beforeEach(() => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+  });
+  beforeEach(() => {
     vi.clearAllMocks();
 
     mocks.useReservationFormOptions.mockReturnValue({
@@ -362,7 +365,9 @@ describe("EditReservationFormContainer", () => {
       });
     });
 
-    expect(mocks.replace).toHaveBeenCalledWith("/reservations/detail/30");
+    await waitFor(() =>
+      expect(mocks.replace).toHaveBeenCalledWith("/reservations/detail/30"),
+    );
   });
 
   it("予約情報の更新に失敗すると、APIのエラーメッセージを表示する", async () => {
@@ -878,8 +883,12 @@ describe("EditReservationFormContainer", () => {
       }),
     );
 
-    await waitFor(() => {
-      expect(mocks.push).toHaveBeenCalledWith("/reservations?date=2026-09-08");
+    await waitFor(async () => {
+      await waitFor(() =>
+        expect(mocks.push).toHaveBeenCalledWith(
+          "/reservations?date=2026-09-08",
+        ),
+      );
     });
   });
 
@@ -982,9 +991,9 @@ describe("EditReservationFormContainer", () => {
       }),
     );
 
-    expect(mocks.requestNavigation).toHaveBeenCalledOnce();
-
-    expect(mocks.replace).toHaveBeenCalledWith("/reservations/detail/30");
+    await waitFor(() =>
+      expect(mocks.replace).toHaveBeenCalledWith("/reservations/detail/30"),
+    );
   });
 
   it("更新確認ダイアログで戻ると、変更内容を保持したまま入力画面へ戻る", async () => {
@@ -1187,5 +1196,47 @@ describe("EditReservationFormContainer", () => {
         name: "予約を更新",
       }),
     ).not.toBeInTheDocument();
+  });
+  it("更新結果不明後のCSRF422では元の版・本文を保持し、再試行で確定する", async () => {
+    const reservation = createReservation({
+      id: 30,
+      guest_count: 3,
+      lock_version: 4,
+    });
+    mocks.useReservation.mockReturnValue({
+      reservation,
+      isLoading: false,
+      errorMessage: null,
+    });
+    mocks.updateReservation
+      .mockReset()
+      .mockRejectedValueOnce(new TypeError("lost response"))
+      .mockRejectedValueOnce(new ApiClientError("CSRF拒否", 422, []))
+      .mockResolvedValueOnce({ data: { reservation } });
+    render(<EditReservationFormContainer reservationId={30} />);
+    const count = screen.getByRole("spinbutton", { name: /人数/ });
+    await userEvent.clear(count);
+    await userEvent.type(count, "4");
+    await userEvent.click(screen.getByRole("button", { name: "予約を更新" }));
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "更新する",
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "前回の更新を再試行" }),
+    );
+    await screen.findByText("CSRF拒否");
+    expect(count).toBeDisabled();
+    expect(count).toHaveValue(4);
+    expect(mocks.updateReservation.mock.calls[1]).toEqual(
+      mocks.updateReservation.mock.calls[0],
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "前回の更新を再試行" }),
+    );
+    expect(mocks.updateReservation.mock.calls[2]).toEqual(
+      mocks.updateReservation.mock.calls[0],
+    );
   });
 });

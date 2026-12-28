@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type ReactNode, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -32,6 +32,7 @@ type StandardListCodeFormDialogProps = {
   standardListCode?: StandardListCode | null;
   isSubmitting?: boolean;
   errorMessage: string | null;
+  conflict?: ReactNode;
   onOpenChange: (open: boolean) => void;
   onSubmit: (values: StandardListCodeFormValues) => void | Promise<void>;
 };
@@ -41,6 +42,7 @@ type StandardListCodeFormContentProps = {
   selectedStandardCode: StandardCode | null;
   standardListCode?: StandardListCode | null;
   errorMessage: string | null;
+  conflict?: ReactNode;
   isSubmitting: boolean;
   onSubmit: (values: StandardListCodeFormValues) => void | Promise<void>;
 };
@@ -77,6 +79,7 @@ function StandardListCodeFormContent({
   isSubmitting,
   onSubmit,
   errorMessage,
+  conflict,
 }: StandardListCodeFormContentProps) {
   const [values, setValues] = useState<StandardListCodeFormValues>(() =>
     buildInitialValues(mode, standardListCode),
@@ -126,6 +129,7 @@ function StandardListCodeFormContent({
           </p>
         )}
 
+        {conflict}
         <div className="space-y-4">
           <div className="rounded-lg border bg-muted/30 p-3">
             <p className="text-muted-foreground text-xs">対象の基本コード</p>
@@ -139,7 +143,7 @@ function StandardListCodeFormContent({
             <Input
               id="standard-list-code-label"
               value={values.label}
-              disabled={isSubmitting}
+              disabled={isSubmitting || !!conflict}
               placeholder="例: 予約済"
               onChange={(event) =>
                 setValues((current) => ({
@@ -156,7 +160,7 @@ function StandardListCodeFormContent({
             <Textarea
               id="standard-list-code-description"
               value={values.description ?? ""}
-              disabled={isSubmitting}
+              disabled={isSubmitting || !!conflict}
               placeholder="例: 予約が確定している状態です。"
               onChange={(event) =>
                 setValues((current) => ({
@@ -178,7 +182,7 @@ function StandardListCodeFormContent({
             <Switch
               id="standard-list-code-active"
               checked={values.active}
-              disabled={isSubmitting}
+              disabled={isSubmitting || !!conflict}
               onCheckedChange={(checked) =>
                 setValues((current) => ({
                   ...current,
@@ -192,7 +196,7 @@ function StandardListCodeFormContent({
         <DialogFooter>
           <Button
             type="submit"
-            disabled={isSubmitting || !selectedStandardCode}
+            disabled={isSubmitting || !!conflict || !selectedStandardCode}
           >
             {isSubmitting ? "保存中..." : isEditMode ? "更新" : "登録"}
           </Button>
@@ -225,6 +229,7 @@ export function StandardListCodeFormDialog({
   standardListCode,
   isSubmitting = false,
   errorMessage,
+  conflict,
   onOpenChange,
   onSubmit,
 }: StandardListCodeFormDialogProps) {
@@ -240,6 +245,7 @@ export function StandardListCodeFormDialog({
             selectedStandardCode={selectedStandardCode}
             standardListCode={standardListCode}
             errorMessage={errorMessage}
+            conflict={conflict}
             isSubmitting={isSubmitting}
             onSubmit={onSubmit}
           />

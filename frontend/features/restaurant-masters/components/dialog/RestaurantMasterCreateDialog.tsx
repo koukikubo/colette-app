@@ -23,6 +23,8 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ApiClientError } from "@/lib/api/api-client";
+import { useMutationDraftGuard } from "@/hooks/useMutationDraftGuard";
+import type { CreateRestaurantMasterRequest } from "../../types";
 import { createRestaurantMaster } from "../../api/restaurant-masters-api";
 
 type RestaurantMasterCreateDialogProps = {
@@ -50,8 +52,20 @@ export function RestaurantMasterCreateDialog({
   const [savedCode, setSavedCode] = useState<string | null>(null);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const submitting = useRef(false);
+  const operation = useRef<{
+    key: string;
+    payload: CreateRestaurantMasterRequest;
+  } | null>(null);
+  const guard = useMutationDraftGuard(
+    open &&
+      !saved &&
+      Boolean(tableTypeId || name || memo || capacity !== "1" || !active),
+    open && !saved && (isSubmitting || uncertain),
+    { dialog: true },
+  );
 
   function resetForm() {
+    operation.current = null;
     setTableTypeId("");
     setName("");
     setCapacity("1");
@@ -65,7 +79,8 @@ export function RestaurantMasterCreateDialog({
   }
 
   function handleOpenChange(nextOpen: boolean) {
-    if (isSubmitting) return;
+    if (isSubmitting || uncertain) return;
+    if (!nextOpen && !saved && !guard.allowDiscard()) return;
 
     if (!nextOpen) {
       resetForm();
@@ -74,9 +89,9 @@ export function RestaurantMasterCreateDialog({
     onOpenChange(nextOpen);
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (submitting.current || saved || uncertain) return;
+  async function handleSubmit(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    if (submitting.current || saved) return;
     setErrorMessage("");
 
     if (!tableTypeId) {
@@ -100,15 +115,31 @@ export function RestaurantMasterCreateDialog({
       submitting.current = true;
       setIsSubmitting(true);
 
-      const response = await createRestaurantMaster({
-        restaurant_master: {
-          restaurant_master_type_id: Number(tableTypeId),
-          name: name.trim(),
-          capacity: capacityNumber,
-          active,
-          memo: memo.trim() || null,
-        },
-      });
+      // 結果不明の操作は元の入力と送信キーで照合し直す。
+      const request =
+        uncertain && operation.current
+          ? operation.current
+          : {
+              key: operation.current?.key ?? crypto.randomUUID(),
+              payload: {
+                restaurant_master: {
+                  restaurant_master_type_id: Number(tableTypeId),
+                  name: name.trim(),
+                  capacity: capacityNumber,
+                  active,
+                  memo: memo.trim() || null,
+                },
+              },
+            };
+      operation.current = request;
+      const response = await createRestaurantMaster(
+        request.payload,
+        request.key,
+      );
+      if (!response?.data?.restaurant_master?.id) throw new Error("結果不明");
+      operation.current = null;
+      setUncertain(false);
+      guard.release();
 
       // 保存確定後のGET失敗で新しい席を重複登録しない。
       setSavedCode(response.data.restaurant_master.code ?? null);
@@ -116,9 +147,21 @@ export function RestaurantMasterCreateDialog({
       await refreshAfterSave();
     } catch (error) {
       // 通信切断・5xxでは保存済みか断定できないため、一覧確認へ進める。
-      if (!(error instanceof ApiClientError) || error.status >= 500) {
+      if (
+        !(
+          error instanceof ApiClientError &&
+          error.status === 422 &&
+          !Array.isArray(error.errors) &&
+          Object.keys(error.errors).length > 0
+        ) &&
+        (uncertain ||
+          !(error instanceof ApiClientError) ||
+          ![400, 403, 422].includes(error.status))
+      ) {
         setUncertain(true);
       } else {
+        setUncertain(false);
+        if (error.status !== 422) operation.current = null;
         setErrorMessage([error.message, ...error.errorMessages].join(" / "));
       }
     } finally {
@@ -152,7 +195,7 @@ export function RestaurantMasterCreateDialog({
             <DialogDescription role={uncertain ? "alert" : undefined}>
               {saved
                 ? `${savedCode ?? "席情報"}の登録は完了しています。登録し直す必要はありません。`
-                : "登録できたか確認できません。一覧を再取得して、重複がないか確認してください。"}
+                : "登録結果を確認できません。同じ内容で再試行してください。入力と送信キーを保持しています。"}
             </DialogDescription>
           </DialogHeader>
           {refreshFailed && (
@@ -160,15 +203,18 @@ export function RestaurantMasterCreateDialog({
               一覧の表示を更新できませんでした。再取得をお試しください。
             </p>
           )}
+          {guard.message && <p role="status">{guard.message}</p>}
           <Button
             disabled={isSubmitting}
-            onClick={() => void refreshAfterSave()}
+            onClick={() =>
+              void (uncertain ? handleSubmit() : refreshAfterSave())
+            }
           >
-            表示を再取得
+            {uncertain ? "同じ内容で再試行" : "表示を再取得"}
           </Button>
           <Button
             variant="outline"
-            disabled={isSubmitting}
+            disabled={isSubmitting || uncertain}
             onClick={() => handleOpenChange(false)}
           >
             閉じる

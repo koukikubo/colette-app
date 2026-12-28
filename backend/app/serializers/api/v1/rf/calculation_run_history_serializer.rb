@@ -14,6 +14,11 @@ class Api::V1::Rf::CalculationRunHistorySerializer <
   def as_json
     {
       id: resource.id,
+      enqueue_state: resource.enqueue_state,
+      enqueue_attempted_at: resource.enqueue_attempted_at,
+      enqueued_at: resource.enqueued_at,
+      enqueue_error: resource.enqueue_error,
+      delivery_retryable: resource.delivery_retryable?,
       execution_source: resource.execution_source,
       scheduled_month: resource.scheduled_month,
       scheduled_on: resource.scheduled_on,
