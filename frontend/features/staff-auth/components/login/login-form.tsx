@@ -112,7 +112,6 @@ export function LoginForm({
               <SelectContent>
                 {staffOptions.map((staff) => (
                   <SelectItem key={staff.id} value={String(staff.id)}>
-                    {staff.code}
                     {staff.name}
                   </SelectItem>
                 ))}

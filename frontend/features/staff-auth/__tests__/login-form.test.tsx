@@ -66,7 +66,7 @@ describe("LoginForm", () => {
 
     await user.click(screen.getByRole("combobox", { name: "担当者" }));
 
-    await user.click(await screen.findByRole("option", { name: "00001店主" }));
+    await user.click(await screen.findByRole("option", { name: "店主" }));
 
     await user.type(screen.getByLabelText("パスワード"), "test-password");
 
@@ -108,7 +108,7 @@ describe("LoginForm", () => {
     );
 
     await user.click(screen.getByRole("combobox", { name: "担当者" }));
-    await user.click(await screen.findByRole("option", { name: "00001店主" }));
+    await user.click(await screen.findByRole("option", { name: "店主" }));
     await user.type(screen.getByLabelText("パスワード"), "wrong-password");
     await user.click(screen.getByRole("button", { name: "ログイン" }));
 
@@ -131,7 +131,7 @@ describe("LoginForm", () => {
     );
 
     await user.click(screen.getByRole("combobox", { name: "担当者" }));
-    await user.click(await screen.findByRole("option", { name: "00001店主" }));
+    await user.click(await screen.findByRole("option", { name: "店主" }));
 
     const passwordInput = screen.getByLabelText("パスワード");
 
