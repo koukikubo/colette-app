@@ -141,7 +141,9 @@ it("集計の通信失敗から再取得でき、来店がない場合の比率�
   await user.click(
     await screen.findByRole("button", { name: "集計を再読み込み" }),
   );
-  expect(await screen.findByText("算出できません")).toBeInTheDocument();
+  expect(
+    await screen.findByText("今月の来店がまだないため算出できません"),
+  ).toBeInTheDocument();
   expect(mocks.list).not.toHaveBeenCalled();
 });
 

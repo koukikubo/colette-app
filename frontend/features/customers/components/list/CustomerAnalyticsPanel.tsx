@@ -67,10 +67,13 @@ export function CustomerAnalyticsPanel({
           [
             "今月の再来店率",
             summary.returning_ratio === null
-              ? "算出できません"
+              ? "—"
               : `${summary.returning_ratio}%`,
+            summary.returning_ratio === null
+              ? "今月の来店がまだないため算出できません"
+              : undefined,
           ],
-        ].map(([label, value]) => (
+        ].map(([label, value, note]) => (
           <div
             key={label}
             className="min-w-0 rounded-2xl bg-card p-5 shadow-sm"
@@ -79,6 +82,11 @@ export function CustomerAnalyticsPanel({
             <p className="mt-3 text-2xl font-semibold tracking-tight">
               {value}
             </p>
+            {note && (
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                {note}
+              </p>
+            )}
           </div>
         ))}
       </div>

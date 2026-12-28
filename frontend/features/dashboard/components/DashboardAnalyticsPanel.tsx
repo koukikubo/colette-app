@@ -59,9 +59,11 @@ export function DashboardAnalyticsPanel({ reload }: { reload: number }) {
     [
       "今月の再来店顧客比率",
       kpi.returning_customer_ratio === null
-        ? "算出できません"
+        ? "—"
         : `${kpi.returning_customer_ratio}%`,
-      `${kpi.returning_customer_count}名 / 今月来店した顧客${kpi.monthly_customer_count}名`,
+      kpi.returning_customer_ratio === null
+        ? "今月の来店がまだないため算出できません"
+        : `${kpi.returning_customer_count}名 / 今月来店した顧客${kpi.monthly_customer_count}名`,
     ],
     [
       "ご無沙汰のお客様",

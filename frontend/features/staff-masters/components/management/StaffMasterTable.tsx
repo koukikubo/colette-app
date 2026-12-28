@@ -44,27 +44,27 @@ export function StaffMasterTable({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="min-w-28">コード</TableHead>
-            <TableHead className="min-w-32">担当者名</TableHead>
-            <TableHead className="min-w-32">権限</TableHead>
-            <TableHead className="min-w-32">入社日</TableHead>
+            <TableHead className="min-w-20">コード</TableHead>
+            <TableHead className="min-w-28">担当者名</TableHead>
+            <TableHead className="min-w-28">権限</TableHead>
+            <TableHead className="min-w-28">入社日</TableHead>
 
             {isRetiredList && (
-              <TableHead className="min-w-32">退職日</TableHead>
+              <TableHead className="min-w-28">退職日</TableHead>
             )}
 
-            <TableHead className="min-w-32">ログイン</TableHead>
+            <TableHead className="min-w-20">ログイン</TableHead>
 
             {!isRetiredList && (
               <>
-                <TableHead className="min-w-28">状態</TableHead>
-                <TableHead className="min-w-24 text-right">失敗回数</TableHead>
+                <TableHead className="min-w-20">状態</TableHead>
+                <TableHead className="min-w-20 text-right">失敗回数</TableHead>
               </>
             )}
 
-            <TableHead className="min-w-40">最終ログイン</TableHead>
+            <TableHead className="min-w-36">最終ログイン</TableHead>
 
-            <TableHead className="min-w-24 text-right">操作</TableHead>
+            <TableHead className="min-w-20 text-right">操作</TableHead>
           </TableRow>
         </TableHeader>
 

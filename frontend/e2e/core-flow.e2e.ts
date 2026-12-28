@@ -64,7 +64,9 @@ test("ログインから顧客・予約・来店完了・RF計算適用まで", 
   expect(emptyDashboard.status()).toBe(200);
   const empty = (await emptyDashboard.json()).data;
   expect(Object.values(empty.summary)).toEqual([0, 0, 0, 0, 0, 0]);
-  await expect(page.getByText("算出できません", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("今月の来店がまだないため算出できません", { exact: true }),
+  ).toBeVisible();
   await page.getByText("本日の予約状況", { exact: true }).press("Enter");
   await expect(
     page.getByRole("link", { name: "本日の予約一覧", exact: true }),

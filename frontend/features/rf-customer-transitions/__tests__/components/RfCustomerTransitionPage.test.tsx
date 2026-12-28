@@ -1,10 +1,4 @@
-import {
-  waitFor,
-  act,
-  fireEvent,
-  render,
-  screen,
-} from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api/api-client";
@@ -128,16 +122,42 @@ describe("RfCustomerTransitionPage", () => {
         ],
       },
     });
-    mocks.fetchRfMonthComparison.mockResolvedValue(response);
     render(<RfCustomerTransitionPage />);
-    await waitFor(() =>
-      expect(mocks.fetchRfMonthComparison).toHaveBeenCalledWith(
-        "2025-11",
-        "2026-11",
-        expect.any(AbortSignal),
+    // 開いた直後はエラーにせず、足りない月と選べる月を案内する。
+    expect(
+      await screen.findByText(
+        "2025年11月・2026年11月の計算履歴がないため、まだ比較できません。",
       ),
-    );
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("計算履歴がある月：2026年10月"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(mocks.fetchRfMonthComparison).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("開始月")).toHaveValue("2025-11");
     expect(screen.getByLabelText("終了月")).toHaveValue("2026-11");
+  });
+
+  it("履歴のない月でも、比較を押したときはAPIの理由を表示する", async () => {
+    mocks.fetchRfComparisonPeriods.mockResolvedValue({
+      data: { current_month: "2026-11", periods: [] },
+    });
+    mocks.fetchRfMonthComparison.mockRejectedValue(
+      new ApiClientError("取得できません", 422, [
+        "2025-11に計算履歴がありません",
+      ]),
+    );
+    render(<RfCustomerTransitionPage />);
+    expect(
+      await screen.findByText(
+        "RFランクを計算して適用すると、ここで比較できるようになります。",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "比較する" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "2025-11に計算履歴がありません",
+    );
+    expect(screen.queryByText(/まだ比較できません/)).not.toBeInTheDocument();
   });
 
   it("年月指定で比較し、ヒントから計算基準日を確認できる", async () => {

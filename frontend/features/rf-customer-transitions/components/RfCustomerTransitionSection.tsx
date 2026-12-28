@@ -11,7 +11,7 @@ import { NavigationLink } from "@/components/common/navigation-link";
  */
 
 import { useUrlQuery } from "@/hooks/useUrlQuery";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApiClientError } from "@/lib/api/api-client";
@@ -35,6 +35,20 @@ export function RfCustomerTransitionSection() {
   const [periodReload, setPeriodReload] = useState(0);
   const [initialized, setInitialized] = useState(false);
   const firstComparison = useRef(true);
+  // 計算履歴がある月。取得できなかったときはnullのまま、比較APIの判定に任せる。
+  const [availableMonths, setAvailableMonths] = useState<string[] | null>(null);
+  // 月の変更か「比較する」を押すまでは、履歴不足をエラーではなく案内として示す。
+  const [touched, setTouched] = useState(false);
+  const missingMonths = useMemo(
+    () =>
+      availableMonths && startMonth && endMonth
+        ? [...new Set([startMonth, endMonth])].filter(
+            (month) => !availableMonths.includes(month),
+          )
+        : [],
+    [availableMonths, startMonth, endMonth],
+  );
+  const hasMissingMonths = missingMonths.length > 0;
   useEffect(() => {
     const controller = new AbortController();
     async function loadPeriods() {
@@ -43,6 +57,7 @@ export function RfCustomerTransitionSection() {
         if (controller.signal.aborted) return;
         setPeriodError(false);
         const available = response.data.periods;
+        setAvailableMonths([...new Set(available.map((item) => item.month))]);
         const current = new URLSearchParams(window.location.search);
         const currentMonth = response.data.current_month ?? available[0]?.month;
         if (
@@ -98,6 +113,7 @@ export function RfCustomerTransitionSection() {
     setComparison(null);
     setErrorMessage(null);
     firstComparison.current = false;
+    setTouched(true);
     update(side === "start" ? { start_month: value } : { end_month: value });
   }
 
@@ -152,11 +168,17 @@ export function RfCustomerTransitionSection() {
   );
 
   useEffect(() => {
-    if (initialized && firstComparison.current && startMonth && endMonth) {
+    if (
+      initialized &&
+      firstComparison.current &&
+      startMonth &&
+      endMonth &&
+      !hasMissingMonths
+    ) {
       firstComparison.current = false;
       void compare();
     }
-  }, [initialized, startMonth, endMonth, compare]);
+  }, [initialized, startMonth, endMonth, compare, hasMissingMonths]);
 
   return (
     <section aria-label="RFランクの2時点比較">
@@ -199,7 +221,10 @@ export function RfCustomerTransitionSection() {
 
           <form
             data-page-guide="rf-compare-conditions"
-            onSubmit={compare}
+            onSubmit={(event) => {
+              setTouched(true);
+              void compare(event);
+            }}
             className="flex flex-wrap items-end gap-4"
           >
             <label className="grid gap-1">
@@ -229,6 +254,18 @@ export function RfCustomerTransitionSection() {
               比較する
             </Button>
           </form>
+          {initialized && !touched && hasMissingMonths && (
+            <div className="space-y-1 rounded-lg bg-muted/40 px-4 py-3 text-sm">
+              <p>
+                {`${missingMonths.map(formatComparisonMonth).join("・")}の計算履歴がないため、まだ比較できません。`}
+              </p>
+              <p className="text-muted-foreground">
+                {availableMonths?.length
+                  ? `計算履歴がある月：${availableMonths.slice(0, 6).map(formatComparisonMonth).join("、")}${availableMonths.length > 6 ? " など" : ""}`
+                  : "RFランクを計算して適用すると、ここで比較できるようになります。"}
+              </p>
+            </div>
+          )}
           {isLoading && <p role="status">RFランクを比較しています。</p>}
           {errorMessage && (
             <p role="alert" className="text-destructive">

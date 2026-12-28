@@ -29,6 +29,13 @@ type LoginFormProps = React.ComponentProps<"div"> & {
   staffOptions: StaffOption[];
 };
 
+// 通常は名前だけを示す。同姓同名がいる場合に限り、選び間違えないようコードを添える。
+function staffOptionLabel(staff: StaffOption, options: StaffOption[]) {
+  const isDuplicated =
+    options.filter((option) => option.name === staff.name).length > 1;
+  return isDuplicated ? `${staff.name}（${staff.code}）` : staff.name;
+}
+
 export function LoginForm({
   className,
   staffOptions,
@@ -112,8 +119,7 @@ export function LoginForm({
               <SelectContent>
                 {staffOptions.map((staff) => (
                   <SelectItem key={staff.id} value={String(staff.id)}>
-                    {staff.code}
-                    {staff.name}
+                    {staffOptionLabel(staff, staffOptions)}
                   </SelectItem>
                 ))}
               </SelectContent>
