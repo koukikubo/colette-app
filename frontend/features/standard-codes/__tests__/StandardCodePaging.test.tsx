@@ -251,3 +251,63 @@ it.each(["operator", "viewer"] as const)(
     expect(screen.queryByRole("button", { name: "編集" })).toBeNull();
   },
 );
+
+it("検索したあとに追加しても古い検索語を残さず、切り替えても再検索しない", async () => {
+  const user = userEvent.setup();
+  const created = code(42);
+  api.create.mockImplementation(async () => {
+    codes = [...codes, created];
+    return { data: { standard_master: created } };
+  });
+  render(<StandardCodeMasterPage />);
+  await screen.findByText("コード1");
+  const input = screen.getByLabelText("基本コードを検索");
+  await user.type(input, "00003");
+  await waitFor(() => expect(window.location.search).toBe("?q=00003"));
+  await screen.findByText("コード3");
+  await user.click(screen.getAllByRole("button", { name: "追加" })[0]);
+  await user.type(screen.getByLabelText("名称"), "コード42");
+  await user.click(screen.getByRole("button", { name: "登録" }));
+  await user.click(screen.getByRole("button", { name: "保存する" }));
+
+  await screen.findByText("コード42 に紐づく選択肢を管理します。");
+  expect(input).toHaveValue("");
+  await user.click(within(codePanel()).getByRole("button", { name: "すべて" }));
+  await waitFor(() => expect(window.location.search).toBe("?active=all"));
+  expect(input).toHaveValue("");
+});
+
+it("選択肢の編集中に基本コードの一覧が変わっても、入力と保存先を保つ", async () => {
+  const user = userEvent.setup();
+  api.updateItem.mockResolvedValue({ data: {} });
+  render(<StandardCodeMasterPage />);
+  await screen.findByText("選択肢1");
+  let release!: () => void;
+  api.codes.mockImplementationOnce(
+    (conditions: CodeListConditions) =>
+      new Promise((resolve) => {
+        release = () =>
+          resolve(pageResponse("standard_masters", codes, conditions));
+      }),
+  );
+  await user.click(next(codePanel()));
+  await user.click(
+    within(itemPanel()).getAllByRole("button", { name: "編集" })[0],
+  );
+  const label = screen.getByLabelText("表示名");
+  await user.clear(label);
+  await user.type(label, "変更後");
+  await act(async () => release());
+  await waitFor(() => expect(codePanel()).toHaveTextContent("コード21"));
+  expect(screen.getByLabelText("表示名")).toHaveValue("変更後");
+
+  await user.click(screen.getByRole("button", { name: "更新" }));
+  await user.click(screen.getByRole("button", { name: "保存する" }));
+  await waitFor(() =>
+    expect(api.updateItem).toHaveBeenCalledWith(
+      1,
+      1,
+      expect.objectContaining({ label: "変更後" }),
+    ),
+  );
+});

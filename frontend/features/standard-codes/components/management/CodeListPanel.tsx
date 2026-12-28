@@ -87,15 +87,17 @@ export function CodeListPanel({
   function apply(query: string, active: CodeActiveFilter) {
     cancelTimer();
     setDraft(null);
-    onConditionsChange({ query: query.trim(), active, page: 1 });
+    onConditionsChange({ query, active, page: 1 });
   }
 
   function scheduleSearch(value: string) {
     cancelTimer();
     timer.current = setTimeout(() => {
       timer.current = null;
+      // 確定した文字は条件側に任せる。残すと、条件が変わっても古い検索語が表示され続ける。
+      setDraft(null);
       onConditionsChange({
-        query: value.trim(),
+        query: value,
         active: conditions.active,
         page: 1,
       });

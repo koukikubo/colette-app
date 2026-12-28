@@ -46,7 +46,9 @@ export function fetchStandardCodes(
 
 function pageQuery({ query, active, page }: CodeListConditions) {
   const params = new URLSearchParams({ page: String(page) });
-  if (query) params.set("query", query);
+  // 入力欄には空白も残し、検索時だけ前後の空白を除く。
+  const keyword = query.trim();
+  if (keyword) params.set("query", keyword);
   if (active !== "all") params.set("active", String(active === "active"));
   return params;
 }

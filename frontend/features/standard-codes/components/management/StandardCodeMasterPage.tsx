@@ -186,6 +186,10 @@ export function StandardCodeMasterPage() {
 
   const [standardListCodeDialogOpen, setStandardListCodeDialogOpen] =
     useState(false);
+  // 開いた時点の親を固定する。一覧の再取得で選択が変わっても、入力と保存先を保つ。
+  const [itemDialogParent, setItemDialogParent] = useState<StandardCode | null>(
+    null,
+  );
   const [standardListCodeDialogMode, setStandardListCodeDialogMode] =
     useState<DialogMode>("create");
   const [editingStandardListCode, setEditingStandardListCode] =
@@ -220,6 +224,7 @@ export function StandardCodeMasterPage() {
   const openCreateStandardListCodeDialog = useCallback(() => {
     if (!selectedStandardCode) return;
 
+    setItemDialogParent(selectedStandardCode);
     setEditingStandardListCode(null);
     setItemConflict(null);
     setStandardListCodeDialogMode("create");
@@ -229,12 +234,13 @@ export function StandardCodeMasterPage() {
 
   const openEditStandardListCodeDialog = useCallback(
     (standardListCode: StandardListCode) => {
+      setItemDialogParent(selectedStandardCode);
       setItemConflict(null);
       setEditingStandardListCode(standardListCode);
       setStandardListCodeDialogMode("edit");
       setStandardListCodeDialogOpen(true);
     },
-    [],
+    [selectedStandardCode],
   );
 
   const handleSubmitStandardCode = useCallback(
@@ -303,7 +309,7 @@ export function StandardCodeMasterPage() {
 
   const handleSubmitStandardListCode = useCallback(
     async (values: StandardListCodeFormValues) => {
-      if (!selectedStandardCode) return;
+      if (!itemDialogParent) return;
 
       setStandardListCodeSubmitError(null);
       setIsSubmitting(true);
@@ -311,11 +317,11 @@ export function StandardCodeMasterPage() {
       try {
         if (standardListCodeDialogMode === "create") {
           const response = await createStandardListCode(
-            selectedStandardCode.id,
+            itemDialogParent.id,
             values,
           );
           await showCreatedItem(
-            selectedStandardCode.id,
+            itemDialogParent.id,
             response.data.standard_list_master,
           );
         } else {
@@ -324,12 +330,12 @@ export function StandardCodeMasterPage() {
             throw new Error("版を再取得してください");
 
           await updateStandardListCode(
-            selectedStandardCode.id,
+            itemDialogParent.id,
             editingStandardListCode.id,
             { ...values, lock_version: editingStandardListCode.lock_version },
           );
           setItemNotice({
-            masterId: selectedStandardCode.id,
+            masterId: itemDialogParent.id,
             text: hiddenNotice(values.active, itemConditions.active),
           });
           reloadItems();
@@ -342,7 +348,7 @@ export function StandardCodeMasterPage() {
           if (error.status === 409 && editingStandardListCode) {
             try {
               const response = await fetchStandardListCode(
-                selectedStandardCode.id,
+                itemDialogParent.id,
                 editingStandardListCode.id,
               );
               setItemConflict({
@@ -372,7 +378,7 @@ export function StandardCodeMasterPage() {
       }
     },
     [
-      selectedStandardCode,
+      itemDialogParent,
       standardListCodeDialogMode,
       editingStandardListCode,
       itemConditions.active,
@@ -505,7 +511,7 @@ export function StandardCodeMasterPage() {
         <StandardListCodeFormDialog
           open={standardListCodeDialogOpen}
           mode={standardListCodeDialogMode}
-          selectedStandardCode={selectedStandardCode}
+          selectedStandardCode={itemDialogParent}
           standardListCode={editingStandardListCode}
           isSubmitting={isSubmitting}
           errorMessage={standardListCodeSubmitError}
