@@ -39,6 +39,12 @@ vi.mock("../api/standard-code-api", () => ({
   updateStandardListCode: mocks.updateStandardListCode,
 }));
 
+// 選択肢は、基本コードを選ぶと右側に表示される。
+async function openOptions(name: string) {
+  await userEvent.click(await screen.findByText(name));
+  await screen.findByRole("dialog", { name: "選択肢コード" });
+}
+
 describe("StandardCodeMasterPage", () => {
   it("基本コードと選択肢コードを一覧に表示する", async () => {
     mocks.fetchStandardCodes.mockResolvedValue({
@@ -106,6 +112,11 @@ describe("StandardCodeMasterPage", () => {
     render(<StandardCodeMasterPage />);
 
     expect(await screen.findByText("予約状態")).toBeInTheDocument();
+
+    // 選ぶまでは選択肢を取得も表示もしない
+    expect(mocks.fetchStandardListCodes).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await openOptions("予約状態");
 
     expect(await screen.findByText("予約確定")).toBeInTheDocument();
 
@@ -295,12 +306,18 @@ describe("StandardCodeMasterPage", () => {
 
     render(<StandardCodeMasterPage />);
 
+    await openOptions("予約状態");
     expect(await screen.findByText("予約確定")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "閉じる" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    // 閉じると、開いたコードへフォーカスが戻る
+    expect(screen.getByRole("button", { name: /予約状態$/ })).toHaveFocus();
 
     const purpose = screen.getByRole("button", { name: /来店目的$/ });
     purpose.focus();
     await user.keyboard("{Enter}");
-    expect(purpose).toHaveAttribute("aria-pressed", "true");
 
     expect(await screen.findByText("会食")).toBeInTheDocument();
     expect(screen.queryByText("予約確定")).not.toBeInTheDocument();
@@ -360,6 +377,7 @@ describe("StandardCodeMasterPage", () => {
 
     // 上でモックを設定してから、今回テストする画面を描画する
     render(<StandardCodeMasterPage />);
+    await openOptions("予約状態");
 
     expect(await screen.findByText("予約確定")).toBeInTheDocument();
     expect(screen.getByText("来店済み")).toBeInTheDocument();
@@ -424,6 +442,7 @@ describe("StandardCodeMasterPage", () => {
     });
 
     render(<StandardCodeMasterPage />);
+    await openOptions("予約状態");
 
     expect(await screen.findByText("予約確定")).toBeInTheDocument();
     // 最初は有効なものだけを表示する
@@ -433,8 +452,8 @@ describe("StandardCodeMasterPage", () => {
       name: "無効",
     });
 
-    // [0] は基本コード側、[1] は選択肢コード側
-    await user.click(inactiveButtons[1]);
+    // 表示中は背後の基本コード側を操作できない
+    await user.click(inactiveButtons[0]);
 
     expect(await screen.findByText("仮予約")).toBeInTheDocument();
     expect(screen.queryByText("予約確定")).not.toBeInTheDocument();
@@ -475,6 +494,7 @@ describe("StandardCodeMasterPage", () => {
     mocks.fetchStandardListCodes.mockRejectedValue(new Error("API通信エラー"));
 
     render(<StandardCodeMasterPage />);
+    await openOptions("予約状態");
 
     expect(
       await screen.findByText("選択肢コード一覧の取得に失敗しました。"),
@@ -570,6 +590,7 @@ describe("StandardCodeMasterPage", () => {
       });
 
     render(<StandardCodeMasterPage />);
+    await openOptions("予約状態");
 
     expect(
       await screen.findByText("選択肢コード一覧の取得に失敗しました。"),
@@ -947,6 +968,7 @@ describe("StandardCodeMasterPage", () => {
     });
 
     render(<StandardCodeMasterPage />);
+    await openOptions("予約状態");
 
     expect(await screen.findByText("予約状態")).toBeInTheDocument();
 
@@ -954,8 +976,7 @@ describe("StandardCodeMasterPage", () => {
       name: "追加",
     });
 
-    // [1] は右側の選択肢コード追加ボタン
-    await user.click(addButtons[1]);
+    await user.click(addButtons[0]);
 
     expect(
       screen.getByRole("heading", {
@@ -1036,6 +1057,7 @@ describe("StandardCodeMasterPage", () => {
     mocks.createStandardListCode.mockRejectedValue(new Error("API通信エラー"));
 
     render(<StandardCodeMasterPage />);
+    await openOptions("予約状態");
 
     expect(await screen.findByText("予約状態")).toBeInTheDocument();
 
@@ -1043,8 +1065,7 @@ describe("StandardCodeMasterPage", () => {
       name: "追加",
     });
 
-    // 右側の選択肢コード追加ボタン
-    await user.click(addButtons[1]);
+    await user.click(addButtons[0]);
 
     await user.type(
       screen.getByRole("textbox", {
@@ -1125,6 +1146,7 @@ describe("StandardCodeMasterPage", () => {
     });
 
     render(<StandardCodeMasterPage />);
+    await openOptions("予約状態");
 
     expect(await screen.findByText("予約確定")).toBeInTheDocument();
 
@@ -1132,8 +1154,7 @@ describe("StandardCodeMasterPage", () => {
       name: "編集",
     });
 
-    // [0] は基本コード、[1] は選択肢コードの編集ボタン
-    await user.click(editButtons[1]);
+    await user.click(editButtons[0]);
 
     expect(
       screen.getByRole("heading", {
@@ -1176,5 +1197,13 @@ describe("StandardCodeMasterPage", () => {
         active: true,
       });
     });
+
+    // 編集が終わると選択肢を閉じ、完了を知らせる
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "予約受付済みを更新しました。",
+    );
   });
 });

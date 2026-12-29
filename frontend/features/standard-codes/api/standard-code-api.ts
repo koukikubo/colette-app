@@ -44,8 +44,11 @@ export function fetchStandardCodes(
   });
 }
 
-function pageQuery({ query, active, page }: CodeListConditions) {
-  const params = new URLSearchParams({ page: String(page) });
+function pageQuery({ query, active, page, perPage }: CodeListConditions) {
+  const params = new URLSearchParams({
+    page: String(page),
+    per_page: String(perPage),
+  });
   // 入力欄には空白も残し、検索時だけ前後の空白を除く。
   const keyword = query.trim();
   if (keyword) params.set("query", keyword);

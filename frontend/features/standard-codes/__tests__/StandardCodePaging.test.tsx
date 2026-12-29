@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   updateItem: vi.fn(),
+  createItem: vi.fn(),
 }));
 vi.mock("@/features/standard-codes/api/standard-code-api", () => ({
   fetchStandardCodePage: api.codes,
@@ -27,7 +28,7 @@ vi.mock("@/features/standard-codes/api/standard-code-api", () => ({
   fetchStandardListCode: vi.fn(),
   createStandardCode: api.create,
   updateStandardCode: api.update,
-  createStandardListCode: vi.fn(),
+  createStandardListCode: api.createItem,
   updateStandardListCode: api.updateItem,
 }));
 
@@ -66,40 +67,85 @@ beforeEach(() => {
 
 const codePanel = () =>
   document.querySelector<HTMLElement>('[data-page-guide="standard-base"]')!;
-const itemPanel = () =>
-  document.querySelector<HTMLElement>('[data-page-guide="standard-options"]')!;
+const itemPanel = () => screen.getByRole("dialog", { name: "選択肢コード" });
 const next = (panel: HTMLElement) =>
-  within(panel).getByRole("button", { name: "次へ" });
+  within(panel).getAllByRole("button", { name: "次へ" })[0];
+async function choosePerPage(panel: HTMLElement, label: string) {
+  const user = userEvent.setup();
+  await user.click(
+    within(panel).getAllByRole("combobox", {
+      name: "1ページあたりの表示件数",
+    })[0],
+  );
+  await user.click(await screen.findByRole("option", { name: label }));
+}
 
-it("有効なものを20件ずつ表示し、ページを移ると先頭のコードを選ぶ", async () => {
+it("有効なものを20件ずつ表示し、選ぶまで選択肢を出さない", async () => {
   const user = userEvent.setup();
   render(<StandardCodeMasterPage />);
   await screen.findByText("コード1");
   expect(within(codePanel()).getAllByRole("listitem")).toHaveLength(20);
-  expect(screen.getByText("全41件・1 / 3ページ")).toBeVisible();
+  expect(screen.getAllByText("全41件・1 / 3ページ")[0]).toBeVisible();
 
   await user.click(next(codePanel()));
   await screen.findByText("コード21");
   expect(screen.queryByText("コード1")).not.toBeInTheDocument();
   expect(window.location.search).toBe("?page=2");
-  expect(
-    await screen.findByText("コード21 に紐づく選択肢を管理します。"),
-  ).toBeVisible();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(api.items).not.toHaveBeenCalled();
 });
 
-it("選択肢も20件ずつ表示し、基本コードを変えると1ページ目に戻す", async () => {
+it("表示件数を20・50・100件から選べ、変えると1ページ目に戻す", async () => {
+  window.history.replaceState(null, "", "/standard-codes?page=2");
+  render(<StandardCodeMasterPage />);
+  await screen.findByText("コード21");
+  await choosePerPage(codePanel(), "50件");
+  await screen.findByText("コード41");
+  expect(within(codePanel()).getAllByRole("listitem")).toHaveLength(41);
+  expect(window.location.search).toBe("?per_page=50");
+});
+
+it("選択肢もページと件数を選べ、別の基本コードを開くと最初の条件に戻す", async () => {
   const user = userEvent.setup();
   render(<StandardCodeMasterPage />);
+  await user.click(await screen.findByText("コード1"));
   await screen.findByText("選択肢1");
   await user.click(next(itemPanel()));
   await screen.findByText("選択肢21");
+  await choosePerPage(itemPanel(), "50件");
+  await screen.findByText("選択肢1");
+  expect(within(itemPanel()).getAllByRole("listitem")).toHaveLength(21);
+
+  await user.click(screen.getByRole("button", { name: "閉じる" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
   await user.click(screen.getByText("コード2"));
   await screen.findByText("選択肢1");
   expect(api.items).toHaveBeenLastCalledWith(
     2,
-    { query: "", active: "active", page: 1 },
+    { query: "", active: "active", page: 1, perPage: 20 },
     expect.any(AbortSignal),
   );
+});
+
+it("選択肢を追加したときは開いたまま、追加したコードを表示する", async () => {
+  const user = userEvent.setup();
+  const created = item(22);
+  api.createItem.mockImplementation(async () => {
+    items = [...items, created];
+    return { data: { standard_list_master: created } };
+  });
+  render(<StandardCodeMasterPage />);
+  await user.click(await screen.findByText("コード1"));
+  await screen.findByText("選択肢1");
+  await user.click(screen.getByRole("button", { name: "追加" }));
+  await user.type(screen.getByLabelText("表示名"), "選択肢22");
+  await user.click(screen.getByRole("button", { name: "登録" }));
+  await user.click(screen.getByRole("button", { name: "保存する" }));
+  await screen.findByText("00022 選択肢22を登録しました。");
+  await screen.findByText("選択肢22");
+  expect(itemPanel()).toBeVisible();
 });
 
 it("URLの条件で復元し、検索を変えると1ページ目に戻す", async () => {
@@ -181,7 +227,7 @@ it("条件に合わないときは、条件を戻して続けられる", async (
 });
 
 it.each([true, false])(
-  "追加したコード（有効=%s）を最終ページで選択して知らせる",
+  "追加したコード（有効=%s）を最終ページに表示して知らせる",
   async (active) => {
     const user = userEvent.setup();
     const created = code(42, active);
@@ -200,9 +246,7 @@ it.each([true, false])(
     expect(
       await screen.findByText("00042 コード42を登録しました。"),
     ).toBeVisible();
-    expect(
-      await screen.findByText("コード42 に紐づく選択肢を管理します。"),
-    ).toBeVisible();
+    expect(await screen.findByText("コード42")).toBeVisible();
     expect(window.location.search).toBe(
       active ? "?page=3" : "?active=all&page=3",
     );
@@ -229,7 +273,7 @@ it("最終ページの最後の1件を無効にすると、理由を知らせて
     ),
   ).toBeVisible();
   await screen.findByText("コード40");
-  expect(screen.getByText("全40件・2 / 2ページ")).toBeVisible();
+  expect(screen.getAllByText("全40件・2 / 2ページ")[0]).toBeVisible();
 });
 
 it("取得に失敗しても条件を残して再取得できる", async () => {
@@ -270,44 +314,9 @@ it("検索したあとに追加しても古い検索語を残さず、切り替�
   await user.click(screen.getByRole("button", { name: "登録" }));
   await user.click(screen.getByRole("button", { name: "保存する" }));
 
-  await screen.findByText("コード42 に紐づく選択肢を管理します。");
+  await screen.findByText("コード42");
   expect(input).toHaveValue("");
   await user.click(within(codePanel()).getByRole("button", { name: "すべて" }));
   await waitFor(() => expect(window.location.search).toBe("?active=all"));
   expect(input).toHaveValue("");
-});
-
-it("選択肢の編集中に基本コードの一覧が変わっても、入力と保存先を保つ", async () => {
-  const user = userEvent.setup();
-  api.updateItem.mockResolvedValue({ data: {} });
-  render(<StandardCodeMasterPage />);
-  await screen.findByText("選択肢1");
-  let release!: () => void;
-  api.codes.mockImplementationOnce(
-    (conditions: CodeListConditions) =>
-      new Promise((resolve) => {
-        release = () =>
-          resolve(pageResponse("standard_masters", codes, conditions));
-      }),
-  );
-  await user.click(next(codePanel()));
-  await user.click(
-    within(itemPanel()).getAllByRole("button", { name: "編集" })[0],
-  );
-  const label = screen.getByLabelText("表示名");
-  await user.clear(label);
-  await user.type(label, "変更後");
-  await act(async () => release());
-  await waitFor(() => expect(codePanel()).toHaveTextContent("コード21"));
-  expect(screen.getByLabelText("表示名")).toHaveValue("変更後");
-
-  await user.click(screen.getByRole("button", { name: "更新" }));
-  await user.click(screen.getByRole("button", { name: "保存する" }));
-  await waitFor(() =>
-    expect(api.updateItem).toHaveBeenCalledWith(
-      1,
-      1,
-      expect.objectContaining({ label: "変更後" }),
-    ),
-  );
 });

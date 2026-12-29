@@ -8,13 +8,11 @@ type Row = {
   active: boolean;
 };
 
-const PER_PAGE = 20;
-
 /** 検索・検索対象・ページ分割をサーバーと同じ条件で行い、1ページ分の応答にする。 */
 export function pageResponse<K extends string>(
   key: K,
   rows: Row[],
-  { query, active, page }: CodeListConditions,
+  { query, active, page, perPage }: CodeListConditions,
 ) {
   const matched = rows.filter(
     (row) =>
@@ -23,14 +21,14 @@ export function pageResponse<K extends string>(
         query,
       ),
   );
-  const totalPages = Math.ceil(matched.length / PER_PAGE);
+  const totalPages = Math.ceil(matched.length / perPage);
   return {
     data: {
       usage_places: [],
-      [key]: matched.slice((page - 1) * PER_PAGE, page * PER_PAGE),
+      [key]: matched.slice((page - 1) * perPage, page * perPage),
       pagination: {
         current_page: page,
-        per_page: PER_PAGE,
+        per_page: perPage,
         total_pages: totalPages,
         total_count: matched.length,
       },

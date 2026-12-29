@@ -11,6 +11,11 @@ type StandardCodeListProps = {
   onEdit: (standardCode: StandardCode) => void;
 };
 
+// 選択肢を閉じたとき、開いたコードへフォーカスを戻すために使う。
+export function standardCodeButtonId(id: number) {
+  return `standard-code-${id}`;
+}
+
 export function StandardCodeList({
   standardCodes,
   selectedStandardCode,
@@ -29,8 +34,9 @@ export function StandardCodeList({
           >
             <div className="flex flex-wrap items-start gap-2">
               <button
+                id={standardCodeButtonId(standardCode.id)}
                 type="button"
-                aria-pressed={isSelected}
+                aria-haspopup="dialog"
                 className="text-foreground hover:bg-muted/60 focus-visible:ring-ring min-h-11 min-w-0 flex-[1_1_10rem] rounded-md px-2 py-1.5 text-left focus-visible:ring-2"
                 onClick={() => onSelect(standardCode)}
               >

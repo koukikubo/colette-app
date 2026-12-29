@@ -5,17 +5,13 @@ import { RefreshCw } from "lucide-react";
 
 import { PaginationControls } from "@/components/common/pagination/PaginationControls";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import {
+  CODE_PAGE_SIZES,
   DEFAULT_CODE_CONDITIONS,
   type CodeActiveFilter,
   type CodeListConditions,
@@ -31,14 +27,14 @@ const ACTIVE_FILTERS: { value: CodeActiveFilter; label: string }[] = [
 ];
 
 type CodeListPanelProps = {
-  title: string;
-  description: string;
-  guideTarget: string;
-  addButton: ReactNode;
+  // 検索欄などの読み上げに使う一覧の名前。
+  label: string;
+  // 見出し・説明・操作ボタン。
+  header: ReactNode;
+  className?: string;
+  guideTarget?: string;
   conditions: CodeListConditions;
   onConditionsChange: (conditions: CodeListConditions) => void;
-  // 親コードが未選択のときの案内。指定中は検索も止める。
-  unavailableMessage?: string;
   notice: string | null;
   pagination: Pagination | null;
   isLoading: boolean;
@@ -49,13 +45,12 @@ type CodeListPanelProps = {
 
 /** 基本コードと選択肢コードで共通の、検索・件数・ページ送りを持つ一覧の枠。 */
 export function CodeListPanel({
-  title,
-  description,
+  label,
+  header,
+  className,
   guideTarget,
-  addButton,
   conditions,
   onConditionsChange,
-  unavailableMessage,
   notice,
   pagination,
   isLoading,
@@ -66,7 +61,6 @@ export function CodeListPanel({
   // 入力途中の文字。検索へ反映したらnullに戻し、確定済みの条件を表示する。
   const [draft, setDraft] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const disabled = unavailableMessage !== undefined;
   const isDefault =
     conditions.query === DEFAULT_CODE_CONDITIONS.query &&
     conditions.active === DEFAULT_CODE_CONDITIONS.active;
@@ -87,7 +81,7 @@ export function CodeListPanel({
   function apply(query: string, active: CodeActiveFilter) {
     cancelTimer();
     setDraft(null);
-    onConditionsChange({ query, active, page: 1 });
+    onConditionsChange({ ...conditions, query, active, page: 1 });
   }
 
   function scheduleSearch(value: string) {
@@ -96,22 +90,11 @@ export function CodeListPanel({
       timer.current = null;
       // 確定した文字は条件側に任せる。残すと、条件が変わっても古い検索語が表示され続ける。
       setDraft(null);
-      onConditionsChange({
-        query: value,
-        active: conditions.active,
-        page: 1,
-      });
+      onConditionsChange({ ...conditions, query: value, page: 1 });
     }, SEARCH_DELAY_MS);
   }
 
   function renderBody() {
-    if (unavailableMessage !== undefined) {
-      return (
-        <div className="flex min-h-90 items-center justify-center p-6">
-          <p className="text-muted-foreground text-sm">{unavailableMessage}</p>
-        </div>
-      );
-    }
     if (errorMessage) {
       return (
         <div className="space-y-3 p-4">
@@ -157,39 +140,40 @@ export function CodeListPanel({
         </div>
       );
     }
+    // 顧客一覧と同じく、一覧の上下どちらからでも件数とページを変えられる。
+    const pager = (position: string) => (
+      <PaginationControls
+        className={position}
+        currentPage={pagination.current_page}
+        totalPages={pagination.total_pages}
+        totalCount={pagination.total_count}
+        perPage={conditions.perPage}
+        perPageOptions={CODE_PAGE_SIZES}
+        onPageChange={(page) => onConditionsChange({ ...conditions, page })}
+        onPerPageChange={(perPage) =>
+          onConditionsChange({ ...conditions, page: 1, perPage })
+        }
+      />
+    );
     return (
       <>
+        {pager("border-b px-4 pb-4")}
         {children}
-        <PaginationControls
-          className="border-t p-4"
-          currentPage={pagination.current_page}
-          totalPages={pagination.total_pages}
-          totalCount={pagination.total_count}
-          onPageChange={(page) => onConditionsChange({ ...conditions, page })}
-        />
+        {pager("border-t p-4")}
       </>
     );
   }
 
   return (
-    <Card data-page-guide={guideTarget} className="min-w-0 @4xl:min-h-160">
+    <Card data-page-guide={guideTarget} className={cn("min-w-0", className)}>
       <CardHeader className="gap-3">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <CardTitle>{title}</CardTitle>
-            <CardDescription className="wrap-anywhere">
-              {description}
-            </CardDescription>
-          </div>
-          {addButton}
-        </div>
+        {header}
 
         <div className="space-y-2">
           <Input
             type="search"
-            aria-label={`${title}を検索`}
+            aria-label={`${label}を検索`}
             placeholder="番号・名称・説明で検索"
-            disabled={disabled}
             value={draft ?? conditions.query}
             onChange={(event) => {
               setDraft(event.target.value);
@@ -204,11 +188,11 @@ export function CodeListPanel({
 
           <div
             role="group"
-            aria-label={`${title}の検索対象`}
+            aria-label={`${label}の検索対象`}
             className="flex flex-wrap items-center gap-2"
           >
             <span className="text-muted-foreground text-sm">検索対象</span>
-            {ACTIVE_FILTERS.map(({ value, label }) => (
+            {ACTIVE_FILTERS.map(({ value, label: filterLabel }) => (
               <Button
                 key={value}
                 type="button"
@@ -216,10 +200,9 @@ export function CodeListPanel({
                 className="min-h-11"
                 variant={conditions.active === value ? "default" : "outline"}
                 aria-pressed={conditions.active === value}
-                disabled={disabled}
                 onClick={() => apply(draft ?? conditions.query, value)}
               >
-                {label}
+                {filterLabel}
               </Button>
             ))}
           </div>

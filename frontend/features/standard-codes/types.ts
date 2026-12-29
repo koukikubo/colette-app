@@ -68,12 +68,17 @@ export type CodeListConditions = {
   query: string;
   active: CodeActiveFilter;
   page: number;
+  perPage: number;
 };
+
+// 顧客管理の一覧と同じ表示件数。
+export const CODE_PAGE_SIZES: readonly number[] = [20, 50, 100];
 
 export const DEFAULT_CODE_CONDITIONS: CodeListConditions = {
   query: "",
   active: "active",
   page: 1,
+  perPage: 20,
 };
 
 export type CodePage<T> = {
