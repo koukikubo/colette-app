@@ -12,8 +12,10 @@ const client = (module, member) =>
 const data = (module, name) =>
   `import("@/lib/api/api-client").ApiSuccessResponse<import("@/features/${module}").${name}>`;
 const rules = [];
-function route(methods, pattern, domain, type) {
+// 同じパスでも管理画面用のページ分割だけpaginationを返す。pagedType指定時はその応答を別の型で検査する。
+function route(methods, pattern, domain, type, pagedType) {
   rules.push({
+    pagedType,
     methods: methods.split("|"),
     regex: new RegExp(`^/api/v1/${pattern}$`),
     domain,
@@ -176,12 +178,14 @@ route(
   "standard_masters",
   "standard",
   client(standard, "fetchStandardCodes"),
+  client(standard, "fetchStandardCodePage"),
 );
 route(
   "GET",
   "standard_masters/:id/items",
   "standard",
-  client(standard, "fetchStandardListCodes"),
+  `import("@/lib/api/api-client").ApiSuccessResponse<{ standard_list_masters: import("@/features/standard-codes/types").StandardListCode[] }>`,
+  client(standard, "fetchStandardListCodePage"),
 );
 route(
   "GET|POST|PATCH",
@@ -329,7 +333,7 @@ for (const sample of samples) {
     type = 'import("@/lib/api/api-client").ApiErrorResponse';
     statuses.add(status);
   } else if (rule) {
-    type = rule.type;
+    type = (body?.data?.pagination && rule.pagedType) || rule.type;
     domains.add(rule.domain);
   } else if (url === "/api/v1/rf_calculation_runs/rollback") {
     // 旧API互換の入口。現在のフロントに呼出元がなく、Rails側のspecで検証する。

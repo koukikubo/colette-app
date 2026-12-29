@@ -161,7 +161,7 @@ export function RfRankColorSettingsSection({
           onColorsChanged?.();
         } catch (error) {
           if (error instanceof ApiClientError && error.status === 409) {
-            const response = await fetchStandardCodes();
+            const response = await fetchStandardCodes(undefined, ["rf_rank"]);
             const latest = response.data.standard_masters
               .find((master) => master.id === masterId)
               ?.items?.find((item) => item.id === rank.id);

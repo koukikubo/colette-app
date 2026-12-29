@@ -1,4 +1,6 @@
 class StandardListMaster < ApplicationRecord
+  include StandardCodeNumbering
+
   before_validation -> { Rf::ConfigurationLock.acquire! }, on: :update
   before_validation -> { StandardCodes::ConfigurationLock.acquire! }
   validate :keep_used_rf_ranks_active
@@ -38,9 +40,7 @@ class StandardListMaster < ApplicationRecord
     )
   }
 
-  def display_code
-    id.to_s.rjust(5, "0")
-  end
+  def self.search_name_column = :label
 
   def default_display_color
     return nil unless standard_master&.system_key == "rf_rank"

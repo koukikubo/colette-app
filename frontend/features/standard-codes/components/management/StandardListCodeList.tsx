@@ -13,18 +13,8 @@ export function StandardListCodeList({
   standardListCodes,
   onEdit,
 }: StandardListCodeListProps) {
-  if (standardListCodes.length === 0) {
-    return (
-      <div className="flex min-h-60 items-center justify-center p-6">
-        <p className="text-muted-foreground text-sm">
-          表示できる選択肢コードがありません。
-        </p>
-      </div>
-    );
-  }
-
   return (
-    <ul className="divide-y">
+    <ul aria-label="選択肢コード一覧" className="divide-y">
       {standardListCodes.map((standardListCode) => (
         <li key={standardListCode.id} className="p-3">
           <div className="flex flex-wrap items-start gap-2">

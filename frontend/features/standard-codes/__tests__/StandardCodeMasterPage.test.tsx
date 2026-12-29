@@ -5,6 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 import { StandardCodeMasterPage } from "../components/management/StandardCodeMasterPage";
 import userEvent from "@testing-library/user-event";
 
+import type { CodeListConditions } from "../types";
+import { pageResponse } from "./paged-codes";
+
 const mocks = vi.hoisted(() => ({
   fetchStandardCodes: vi.fn(),
   fetchStandardListCodes: vi.fn(),
@@ -15,8 +18,21 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../api/standard-code-api", () => ({
-  fetchStandardCodes: mocks.fetchStandardCodes,
-  fetchStandardListCodes: mocks.fetchStandardListCodes,
+  fetchStandardCodePage: async (conditions: CodeListConditions) =>
+    pageResponse(
+      "standard_masters",
+      (await mocks.fetchStandardCodes()).data.standard_masters,
+      conditions,
+    ),
+  fetchStandardListCodePage: async (
+    id: number,
+    conditions: CodeListConditions,
+  ) =>
+    pageResponse(
+      "standard_list_masters",
+      (await mocks.fetchStandardListCodes(id)).data.standard_list_masters,
+      conditions,
+    ),
   createStandardCode: mocks.createStandardCode,
   updateStandardCode: mocks.updateStandardCode,
   createStandardListCode: mocks.createStandardListCode,
@@ -142,14 +158,17 @@ describe("StandardCodeMasterPage", () => {
 
     expect(screen.getByText("来店目的")).toBeInTheDocument();
 
-    const searchInputs = screen.getAllByPlaceholderText("コード・名称で検索");
+    const searchInputs =
+      screen.getAllByPlaceholderText("番号・名称・説明で検索");
 
     const standardCodeSearchInput = searchInputs[0];
 
     await user.type(standardCodeSearchInput, "予約");
 
     expect(screen.getByText("予約状態")).toBeInTheDocument();
-    expect(screen.queryByText("来店目的")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText("来店目的")).not.toBeInTheDocument(),
+    );
   });
 
   it("無効フィルターを押すと、無効な基本コードだけを表示する", async () => {
@@ -195,7 +214,8 @@ describe("StandardCodeMasterPage", () => {
 
     expect(await screen.findByText("予約状態")).toBeInTheDocument();
 
-    expect(screen.getByText("仮予約")).toBeInTheDocument();
+    // 最初は有効なものだけを表示する
+    expect(screen.queryByText("仮予約")).not.toBeInTheDocument();
 
     const inactiveButtons = screen.getAllByRole("button", {
       name: "無効",
@@ -203,8 +223,8 @@ describe("StandardCodeMasterPage", () => {
 
     await user.click(inactiveButtons[0]);
 
+    expect(await screen.findByText("仮予約")).toBeInTheDocument();
     expect(screen.queryByText("予約状態")).not.toBeInTheDocument();
-    expect(screen.getByText("仮予約")).toBeInTheDocument();
   });
 
   it("基本コードを選択すると、紐づく選択肢コードを再取得する", async () => {
@@ -344,13 +364,16 @@ describe("StandardCodeMasterPage", () => {
     expect(await screen.findByText("予約確定")).toBeInTheDocument();
     expect(screen.getByText("来店済み")).toBeInTheDocument();
 
-    const searchInputs = screen.getAllByPlaceholderText("コード・名称で検索");
+    const searchInputs =
+      screen.getAllByPlaceholderText("番号・名称・説明で検索");
 
     // [0] は基本コード、[1] は選択肢コード側の検索欄
     await user.type(searchInputs[1], "確定");
 
     expect(screen.getByText("予約確定")).toBeInTheDocument();
-    expect(screen.queryByText("来店済み")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText("来店済み")).not.toBeInTheDocument(),
+    );
   });
 
   it("無効フィルターを押すと、無効な選択肢コードだけを表示する", async () => {
@@ -403,7 +426,8 @@ describe("StandardCodeMasterPage", () => {
     render(<StandardCodeMasterPage />);
 
     expect(await screen.findByText("予約確定")).toBeInTheDocument();
-    expect(screen.getByText("仮予約")).toBeInTheDocument();
+    // 最初は有効なものだけを表示する
+    expect(screen.queryByText("仮予約")).not.toBeInTheDocument();
 
     const inactiveButtons = screen.getAllByRole("button", {
       name: "無効",
@@ -412,8 +436,8 @@ describe("StandardCodeMasterPage", () => {
     // [0] は基本コード側、[1] は選択肢コード側
     await user.click(inactiveButtons[1]);
 
+    expect(await screen.findByText("仮予約")).toBeInTheDocument();
     expect(screen.queryByText("予約確定")).not.toBeInTheDocument();
-    expect(screen.getByText("仮予約")).toBeInTheDocument();
   });
 
   // 異常系
@@ -641,6 +665,14 @@ describe("StandardCodeMasterPage", () => {
 
     mocks.createStandardCode.mockResolvedValue({
       status: "success",
+      data: {
+        standard_master: {
+          id: 2,
+          display_code: "00002",
+          name: "支払方法",
+          active: true,
+        },
+      },
     });
 
     render(<StandardCodeMasterPage />);
@@ -904,6 +936,14 @@ describe("StandardCodeMasterPage", () => {
 
     mocks.createStandardListCode.mockResolvedValue({
       status: "success",
+      data: {
+        standard_list_master: {
+          id: 2,
+          display_code: "00002",
+          label: "仮予約",
+          active: true,
+        },
+      },
     });
 
     render(<StandardCodeMasterPage />);

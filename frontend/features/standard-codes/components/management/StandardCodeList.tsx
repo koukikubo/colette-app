@@ -17,16 +17,6 @@ export function StandardCodeList({
   onSelect,
   onEdit,
 }: StandardCodeListProps) {
-  if (standardCodes.length === 0) {
-    return (
-      <div className="flex min-h-60 items-center justify-center p-6">
-        <p className="text-muted-foreground text-sm">
-          表示できる基本コードがありません。
-        </p>
-      </div>
-    );
-  }
-
   return (
     <ul aria-label="基本コード一覧" className="divide-y">
       {standardCodes.map((standardCode) => {

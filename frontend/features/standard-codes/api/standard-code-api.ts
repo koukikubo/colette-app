@@ -1,6 +1,8 @@
 import { apiFetch, type ApiSuccessResponse } from "@/lib/api/api-client";
 
+import type { Pagination } from "@/lib/api/pagination";
 import type {
+  CodeListConditions,
   StandardCode,
   StandardCodeUsagePlace,
   StandardCodeFormValues,
@@ -16,10 +18,6 @@ type StandardCodesResponse = ApiSuccessResponse<{
 
 type StandardCodeResponse = ApiSuccessResponse<{
   standard_master: StandardCode;
-}>;
-
-type StandardListCodesResponse = ApiSuccessResponse<{
-  standard_list_masters: StandardListCode[];
 }>;
 
 type StandardListCodeResponse = ApiSuccessResponse<{
@@ -41,6 +39,32 @@ export function fetchStandardCodes(
   systemKeys?.forEach((key) => query.append("system_keys[]", key));
   const suffix = query.size ? `?${query}` : "";
   return apiFetch<StandardCodesResponse>(`/api/v1/standard_masters${suffix}`, {
+    cache: "no-store",
+    signal,
+  });
+}
+
+function pageQuery({ query, active, page }: CodeListConditions) {
+  const params = new URLSearchParams({ page: String(page) });
+  // 入力欄には空白も残し、検索時だけ前後の空白を除く。
+  const keyword = query.trim();
+  if (keyword) params.set("query", keyword);
+  if (active !== "all") params.set("active", String(active === "active"));
+  return params;
+}
+
+// 管理画面用。条件に合う基本コードを1ページ分だけ取得する（選択肢は含まない）
+export function fetchStandardCodePage(
+  conditions: CodeListConditions,
+  signal?: AbortSignal,
+) {
+  return apiFetch<
+    ApiSuccessResponse<{
+      standard_masters: StandardCode[];
+      usage_places: StandardCodeUsagePlace[];
+      pagination: Pagination;
+    }>
+  >(`/api/v1/standard_masters?${pageQuery(conditions)}`, {
     cache: "no-store",
     signal,
   });
@@ -75,14 +99,32 @@ export function updateStandardCode(
   });
 }
 
-// 選択肢コード一覧の取得
-export function fetchStandardListCodes(StandardMasterId: number) {
-  return apiFetch<StandardListCodesResponse>(
-    `/api/v1/standard_masters/${StandardMasterId}/items`,
+// 管理画面用。条件に合う選択肢コードを1ページ分だけ取得する
+export function fetchStandardListCodePage(
+  standardMasterId: number,
+  conditions: CodeListConditions,
+  signal?: AbortSignal,
+) {
+  return apiFetch<
+    ApiSuccessResponse<{
+      standard_list_masters: StandardListCode[];
+      pagination: Pagination;
+    }>
+  >(
+    `/api/v1/standard_masters/${standardMasterId}/items?${pageQuery(conditions)}`,
+    { cache: "no-store", signal },
   );
 }
 
-// 選択肢コードの詳細取得
+// 選択肢コード1件の取得。競合時に、ページに関係なく最新の内容を読む
+export function fetchStandardListCode(standardMasterId: number, id: number) {
+  return apiFetch<StandardListCodeResponse>(
+    `/api/v1/standard_masters/${standardMasterId}/items/${id}`,
+    { cache: "no-store" },
+  );
+}
+
+// 選択肢コードの作成
 export function createStandardListCode(
   StandardMasterId: number,
   values: StandardListCodeFormValues,

@@ -1,4 +1,6 @@
 class StandardMaster < ApplicationRecord
+  include StandardCodeNumbering
+
   before_validation -> { Rf::ConfigurationLock.acquire! }, on: :update
   before_validation -> { StandardCodes::ConfigurationLock.acquire! }
   before_validation :sync_legacy_customer_detail_settings
@@ -26,26 +28,8 @@ class StandardMaster < ApplicationRecord
   scope :active, -> { where(active: true) }
   scope :ordered, -> { order(:position, :id) }
 
-  # 検索メソッド(遅延評価:条件に一致しているものだけを返す)
-  def self.search(query: nil, active: nil)
-    result = all
+  def self.search_name_column = :name
 
-    if query.present?
-      result = result.where(
-        "name LIKE :q OR description LIKE :q",
-        q: "%#{query}%"
-      )
-    end
-
-    case active
-    when "true", true
-      result = result.where(active: true)
-    when "false", false
-      result = result.where(active: false)
-    end
-
-    result
-  end
   # 旧APIの顧客専用設定は互換窓口として残す。保存・検索の正本は共通設定。
   def customer_detail?
     usage_place&.key == "customer_details"
