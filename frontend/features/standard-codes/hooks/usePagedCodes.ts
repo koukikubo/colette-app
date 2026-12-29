@@ -25,12 +25,19 @@ type Settled<T> = {
  */
 export function usePagedCodes<T>(
   scope: string | null,
-  { query, active, page }: CodeListConditions,
+  { query, active, page, perPage }: CodeListConditions,
   loadPage: LoadPage<T>,
 ) {
   const [reloadCount, setReloadCount] = useState(0);
   const [settled, setSettled] = useState<Settled<T> | null>(null);
-  const requestKey = JSON.stringify([scope, query, active, page, reloadCount]);
+  const requestKey = JSON.stringify([
+    scope,
+    query,
+    active,
+    page,
+    perPage,
+    reloadCount,
+  ]);
 
   useEffect(() => {
     if (scope === null) return;
@@ -39,12 +46,15 @@ export function usePagedCodes<T>(
 
     async function load(currentScope: string) {
       try {
-        let result = await loadPage({ query, active, page }, controller.signal);
+        let result = await loadPage(
+          { query, active, page, perPage },
+          controller.signal,
+        );
         // 無効化などで件数が減り、開いているページがなくなった場合は最終ページを表示する。
         const lastPage = result.pagination.total_pages;
         if (!controller.signal.aborted && lastPage > 0 && page > lastPage) {
           result = await loadPage(
-            { query, active, page: lastPage },
+            { query, active, page: lastPage, perPage },
             controller.signal,
           );
         }
@@ -59,7 +69,7 @@ export function usePagedCodes<T>(
 
     void load(scope);
     return () => controller.abort();
-  }, [scope, query, active, page, requestKey, loadPage]);
+  }, [scope, query, active, page, perPage, requestKey, loadPage]);
 
   const reload = useCallback(() => setReloadCount((count) => count + 1), []);
   const isLoading = scope !== null && settled?.requestKey !== requestKey;

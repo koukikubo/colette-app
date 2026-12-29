@@ -17,6 +17,11 @@ test("基本コードをA→B→Aと選び直しても遅いBの応答を表示�
   await expect(
     page.getByText(`${a.name} に紐づく選択肢を管理します。`, { exact: true }),
   ).toBeVisible();
+  const closeOptions = async () => {
+    await page.getByRole("button", { name: "閉じる", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  };
+  await closeOptions();
   let release!: () => void;
   const hold = new Promise<void>((resolve) => {
     release = resolve;
@@ -45,6 +50,7 @@ test("基本コードをA→B→Aと選び直しても遅いBの応答を表示�
   );
   await page.getByText(b.name, { exact: true }).click();
   await requested;
+  await closeOptions();
   await page.getByText(a.name, { exact: true }).click();
   await expect(
     page.getByText(a.items[0].label, { exact: true }).first(),

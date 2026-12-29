@@ -33,11 +33,21 @@ it("空配列を誤って全件取得にしない", () => {
 });
 
 it("管理画面の一覧はページと検索条件を渡し、「すべて」では有効・無効を指定しない", () => {
-  fetchStandardCodePage({ query: " 10% ", active: "inactive", page: 2 });
-  fetchStandardListCodePage(5, { query: "", active: "all", page: 1 });
+  fetchStandardCodePage({
+    query: " 10% ",
+    active: "inactive",
+    page: 2,
+    perPage: 50,
+  });
+  fetchStandardListCodePage(5, {
+    query: "",
+    active: "all",
+    page: 1,
+    perPage: 20,
+  });
   const paths = vi.mocked(apiFetch).mock.calls.map(([path]) => path);
   expect(paths).toEqual([
-    "/api/v1/standard_masters?page=2&query=10%25&active=false",
-    "/api/v1/standard_masters/5/items?page=1",
+    "/api/v1/standard_masters?page=2&per_page=50&query=10%25&active=false",
+    "/api/v1/standard_masters/5/items?page=1&per_page=20",
   ]);
 });

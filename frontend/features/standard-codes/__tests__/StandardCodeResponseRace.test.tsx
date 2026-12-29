@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { StandardCodeMasterPage } from "@/features/standard-codes/components/management/StandardCodeMasterPage";
@@ -59,6 +59,13 @@ const list = (id: number, label: string) => ({
     ],
   },
 });
+async function closeOptions(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "閉じる" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+}
+
 it.each([false, true])(
   "基本コード切替後に古い応答（失敗=%s）を採用しない",
   async (rejectOld) => {
@@ -72,7 +79,10 @@ it.each([false, true])(
     });
     api.items.mockResolvedValueOnce(list(11, "選択肢A"));
     render(<StandardCodeMasterPage />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByText("監査A", { exact: true }));
     await screen.findByText("選択肢A");
+    await closeOptions(user);
     let finishA!: (value: unknown) => void, finishB!: (value: unknown) => void;
     let failB!: (reason: unknown) => void;
     const a = new Promise((resolve) => {
@@ -83,8 +93,8 @@ it.each([false, true])(
         failB = reject;
       });
     api.items.mockImplementation((id: number) => (id === 1 ? a : b));
-    const user = userEvent.setup();
     await user.click(screen.getByText("監査B", { exact: true }));
+    await closeOptions(user);
     await user.click(screen.getByText("監査A", { exact: true }));
     await act(async () => finishA(list(11, "選択肢A")));
     await screen.findByText("選択肢A");
@@ -104,7 +114,7 @@ it.each([false, true])(
   },
 );
 
-it("Aの保存中にBへ切り替えても保存後にBの一覧を取得してloadingを解消する", async () => {
+it("Aの保存中にBを開いた場合、遅れたAの完了でBを閉じない", async () => {
   api.bases.mockResolvedValue({
     data: {
       standard_masters: [base(1, "監査A"), base(2, "監査B")],
@@ -122,13 +132,15 @@ it("Aの保存中にBへ切り替えても保存後にBの一覧を取得してl
   );
   render(<StandardCodeMasterPage />);
   const user = userEvent.setup();
+  await user.click(await screen.findByText("監査A", { exact: true }));
   await screen.findByText("選択肢A");
   await user.click(screen.getAllByRole("button", { name: "編集" }).at(-1)!);
   await user.click(screen.getByRole("button", { name: "更新" }));
   await user.click(screen.getByRole("button", { name: "保存する" }));
   // 保存中でもダイアログが閉じられた場合の古いクロージャを再現する。
-  await user.keyboard("{Escape}");
-  await user.keyboard("{Escape}");
+  // 確認・編集・一覧のうち、残っているものを手前から順に閉じる。
+  for (let i = 0; i < 3; i += 1) await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryAllByRole("dialog")).toHaveLength(0));
   await user.click(screen.getByText("監査B", { exact: true }));
   await screen.findByText("選択肢B");
   await act(async () => finish({ data: {} }));

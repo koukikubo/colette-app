@@ -76,17 +76,17 @@ it.each([0, 1])(
     });
     api.update.mockRejectedValue(new ApiClientError("競合", 409));
     render(<StandardCodeMasterPage />);
-    await screen.findByText("選択肢");
-    await userEvent.click(
-      screen.getAllByRole("button", { name: "編集" })[index],
-    );
+    await screen.findByText("基本");
+    if (index === 1) {
+      await userEvent.click(screen.getByText("基本"));
+      await screen.findByText("選択肢");
+    }
+    await userEvent.click(screen.getAllByRole("button", { name: "編集" })[0]);
     await userEvent.click(screen.getByRole("button", { name: "更新" }));
     await userEvent.click(screen.getByRole("button", { name: "保存する" }));
     await screen.findByRole("region", { name: "最新内容との比較" });
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
-    await userEvent.click(
-      screen.getAllByRole("button", { name: "追加" })[index],
-    );
+    await userEvent.click(screen.getAllByRole("button", { name: "追加" })[0]);
     expect(
       screen.queryByRole("region", { name: "最新内容との比較" }),
     ).not.toBeInTheDocument();
